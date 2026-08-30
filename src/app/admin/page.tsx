@@ -10,7 +10,7 @@ type BedRow = { kind: BedKind; total: number; occupied: number };
 type Res = {
   id: string;
   kind: BedKind;
-  code: string;
+  guest_name: string;
   expires_at: string;
   created_at: string;
 };
@@ -34,7 +34,7 @@ export default function Admin() {
       supabase.from("bed_types").select("kind,total,occupied").eq("shelter_id", shelterId),
       supabase
         .from("reservations")
-        .select("id,kind,code,expires_at,created_at")
+        .select("id,kind,guest_name,expires_at,created_at")
         .eq("shelter_id", shelterId)
         .eq("status", "held")
         .gt("expires_at", new Date().toISOString())
@@ -74,7 +74,7 @@ export default function Admin() {
             // A person is walking here right now — that deserves an interruption.
             if (payload.eventType === "INSERT" && Notification?.permission === "granted") {
               new Notification("Bed reserved", {
-                body: `${KIND_LABEL[row.kind]} · code ${row.code} · arriving within 30 min`,
+                body: `${row.guest_name} · ${KIND_LABEL[row.kind]} · arriving within 30 min`,
               });
             }
             load(s.id);
@@ -255,7 +255,7 @@ function Stepper({
   );
 }
 
-/** Mirrors the seeker's paper stub, so the code on the phone matches the screen. */
+/** Mirrors the seeker's paper stub: the name they give at the door is the name here. */
 function Arrival({ res, tick }: { res: Res; tick: number }) {
   const [busy, setBusy] = useState(false);
   void tick; // re-render each second for the countdown
@@ -270,11 +270,11 @@ function Arrival({ res, tick }: { res: Res; tick: number }) {
 
   return (
     <div className="bg-surface border border-line rounded-card px-4 py-3.5 flex items-center gap-4 flex-wrap">
-      <span className="font-display num text-[30px] font-semibold tracking-[0.08em] text-lamp leading-none">
-        {res.code}
-      </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13.5px] font-medium">{KIND_LABEL[res.kind]}</span>
+        <span className="block font-display text-[19px] font-semibold text-lamp leading-tight truncate">
+          {res.guest_name}
+        </span>
+        <span className="block text-[13px] mt-0.5">{KIND_LABEL[res.kind]}</span>
         <span className={`block text-[12.5px] num mt-0.5 ${tight ? "text-few" : "text-ink-3"}`}>
           {label} left to arrive
         </span>

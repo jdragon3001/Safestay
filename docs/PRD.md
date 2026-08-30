@@ -25,7 +25,7 @@ marks them arrived or no-show.
 | --- | --- | --- |
 | Bed categories | `male`, `female`, `family` | Matches how shelters actually allocate. Family = a household unit, counted as one "bed". |
 | Seeker identity | none — a localStorage device id | Lowest friction. A phone-number field would gate the whole product. |
-| Reservation proof | 4-character code (e.g. `K7Q2`) | Staff can match a walk-in to a hold without an ID check. |
+| Reservation proof | the guest's first name | A code lives only on the phone; a dead battery or a closed private tab and the person cannot claim the bed they were promised. A name travels with the person, and staff can look it up. |
 | Hold length | 30 minutes, non-renewable, one active per device | Long enough to walk; short enough that a no-show frees the bed. |
 | Expiry mechanism | computed (`expires_at > now()`), no cron | A row that has expired is simply not counted. Nothing to run, nothing to break. |
 | Admin notification | in-app realtime + browser Notification API | No SMS/email vendor for a demo. |
@@ -43,7 +43,7 @@ integration, multi-night stays, waitlists.
 shelters      id, name, address, lat, lng, phone, checkin_time, notes, is_active
 shelter_admins shelter_id, user_id                 -- who may edit which shelter
 bed_types     shelter_id, kind(male|female|family), total, occupied
-reservations  id, shelter_id, kind, code, device_id, status, expires_at, created_at
+reservations  id, shelter_id, kind, guest_name, device_id, status, expires_at, created_at
 ```
 
 `available(shelter, kind) = total - occupied - count(active reservations)`
@@ -72,9 +72,9 @@ touch base tables.
 - `/` — first run: two questions (who's staying, allow location). Stored locally.
 - `/` — map + list. Colour by *their* category: green available, amber ≤2 left,
   red full, grey no data. Sorted by distance.
-- Shelter sheet — beds free, check-in time, walk distance, Reserve / Call /
-  Directions.
-- `/hold` — big code, live countdown, address, directions, cancel.
+- Shelter sheet — beds free, check-in time, walk distance, first name, Reserve /
+  Call / Directions.
+- Hold ticket — the name to give at the door, live countdown, address, directions, cancel.
 
 **Admin**
 - `/admin/login`

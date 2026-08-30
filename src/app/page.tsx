@@ -15,8 +15,10 @@ import {
   milesBetween,
   readHoldId,
   readKind,
+  readName,
   saveHoldId,
   saveKind,
+  saveName,
   setWantsLocation,
   telHref,
   wantsLocation,
@@ -126,13 +128,15 @@ export default function Seeker() {
 
   const openCount = shelters.reduce((n, s) => n + (s.available > 0 ? 1 : 0), 0);
 
-  async function reserve(s: Shelter) {
+  async function reserve(s: Shelter, name: string) {
     setBusy(true);
     setError(null);
+    saveName(name);
     const { data, error: err } = await supabase.rpc("reserve_bed", {
       p_shelter: s.id,
       p_kind: s.kind,
       p_device: device.current,
+      p_name: name.trim(),
     });
     setBusy(false);
     if (err) {
@@ -225,7 +229,7 @@ export default function Seeker() {
               setSelectedId(null);
               setError(null);
             }}
-            onReserve={() => reserve(selected)}
+            onReserve={(name) => reserve(selected, name)}
           />
         ) : (
           <ListSheet
@@ -356,8 +360,12 @@ function ShelterSheet({
   busy: boolean;
   error: string | null;
   onClose: () => void;
-  onReserve: () => void;
+  onReserve: (name: string) => void;
 }) {
+  // Asked here rather than in onboarding: at this point the name has an obvious
+  // purpose, and it is remembered so a second hold never asks again.
+  const [name, setName] = useState(() => (typeof window === "undefined" ? "" : readName()));
+  const ready = name.trim().length > 0;
   const lv = levelOf(s.available);
   const tone =
     lv === "full" ? "text-ink-3" : lv === "few" ? "text-few" : "text-open";
@@ -405,9 +413,34 @@ function ShelterSheet({
 
         <div className="mt-5 flex flex-col gap-2.5">
           {s.available > 0 ? (
-            <button className="btn-primary w-full" onClick={onReserve} disabled={busy}>
-              {busy ? "Holding…" : "Hold a bed for 30 minutes"}
-            </button>
+            <>
+              <label className="block">
+                <span className="text-[12.5px] font-medium text-ink-2">
+                  First name, so staff can find your bed
+                </span>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={40}
+                  autoComplete="given-name"
+                  enterKeyHint="go"
+                  placeholder="e.g. Marcus"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && ready && !busy) onReserve(name);
+                  }}
+                  className="mt-1.5 w-full h-[50px] px-3.5 rounded-xl bg-sunk border border-line
+                             text-[15px] focus:border-line-2 focus:bg-surface outline-none
+                             transition-colors"
+                />
+              </label>
+              <button
+                className="btn-primary w-full"
+                onClick={() => onReserve(name)}
+                disabled={busy || !ready}
+              >
+                {busy ? "Holding…" : "Hold a bed for 30 minutes"}
+              </button>
+            </>
           ) : (
             <div className="rounded-xl bg-canvas px-4 py-3.5 text-[13.5px] text-ink-2 text-center">
               No beds here right now. Call — they sometimes free up.

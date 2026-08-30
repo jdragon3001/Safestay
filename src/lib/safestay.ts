@@ -16,7 +16,7 @@ export type Shelter = {
 
 export type Hold = {
   id: string;
-  code: string;
+  guest_name: string;
   expires_at: string;
   status: "held" | "arrived" | "cancelled" | "expired";
   kind: BedKind;
@@ -89,6 +89,7 @@ const DEVICE_KEY = "safestay.device";
 const PROFILE_KEY = "safestay.kind";
 const HOLD_KEY = "safestay.hold";
 const GEO_KEY = "safestay.geo";
+const NAME_KEY = "safestay.name";
 
 /** The whole of a seeker's identity: a random id in their own browser. */
 export function deviceId(): string {
@@ -128,6 +129,10 @@ export function locate(): Promise<Coords | null> {
     ),
   );
 }
+
+/** First name only — enough for staff to find the bed, and nothing more. */
+export const readName = () => localStorage.getItem(NAME_KEY) ?? "";
+export const saveName = (n: string) => localStorage.setItem(NAME_KEY, n.trim().slice(0, 40));
 
 export const readHoldId = () => localStorage.getItem(HOLD_KEY);
 export const saveHoldId = (id: string) => localStorage.setItem(HOLD_KEY, id);

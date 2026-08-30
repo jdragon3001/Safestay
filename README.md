@@ -4,8 +4,8 @@ A public map of tonight's open shelter beds, updated by the shelters themselves,
 with a 30-minute hold so walking there is not a gamble.
 
 - **Seeker** (`/`) — no account. One question (who's staying), then a map. Green
-  means a bed for *them* is free right now. One tap holds it for 30 minutes and
-  hands them a code to read out at the door.
+  means a bed for *them* is free right now. One tap holds it for 30 minutes
+  under their first name, which they give at the door.
 - **Shelter admin** (`/admin`) — sets capacity, marks beds filled, and sees
   incoming holds arrive live with a countdown and Arrived / No-show.
 

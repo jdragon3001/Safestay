@@ -70,9 +70,12 @@ export default function HoldTicket({
           </div>
 
           <div className="px-6 pb-7 text-center">
-            <p className="text-[13px] text-ink-2">Show this code at the door</p>
-            <p className="font-display num text-[68px] leading-none font-semibold tracking-[0.1em] mt-3 text-lamp">
-              {hold.code}
+            <p className="text-[13px] text-ink-2">Give this name at the door</p>
+            <p className="font-display text-[46px] leading-tight font-semibold mt-2 text-lamp break-words">
+              {hold.guest_name}
+            </p>
+            <p className="text-[12.5px] text-ink-3 mt-1.5">
+              They have your bed under this name — you don&apos;t need your phone.
             </p>
 
             <div className="mt-7">

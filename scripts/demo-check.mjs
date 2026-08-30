@@ -76,15 +76,21 @@ assert(
 await admin.screenshot({ path: `${SHOTS}/6-admin-empty.png` });
 
 // ---- the moment that matters ----
+const GUEST = "Marcus";
+assert(
+  await seeker.getByRole("button", { name: /Hold a bed/ }).isDisabled(),
+  "cannot hold a bed without giving a name",
+);
+await seeker.getByPlaceholder("e.g. Marcus").fill(GUEST);
 await seeker.getByRole("button", { name: /Hold a bed/ }).click();
-await seeker.waitForSelector("text=Show this code at the door", { timeout: 15000 });
+await seeker.waitForSelector("text=Give this name at the door", { timeout: 15000 });
 const code = (await seeker.locator("p.text-lamp").first().textContent()).trim();
-assert(/^[A-Z0-9]{4}$/.test(code), `seeker got a readable hold code (${code})`);
+assert(code === GUEST, `the ticket shows the guest name (${code})`);
 await seeker.waitForTimeout(800);
 await seeker.screenshot({ path: `${SHOTS}/4-ticket.png` });
 
 await admin.waitForSelector(`text=${code}`, { timeout: 10000 });
-ok(`admin saw hold ${code} pushed in live, no refresh`);
+ok(`admin saw the hold for ${code} pushed in live, no refresh`);
 await admin.screenshot({ path: `${SHOTS}/7-admin-arrival.png` });
 
 // ---- admin checks them in ----
