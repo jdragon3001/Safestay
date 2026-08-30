@@ -137,6 +137,18 @@ await sk.getByRole("button", { name: "Use my location" }).click();
 await sk.waitForSelector("text=Closest first", { timeout: 15000 });
 ok("skipping location is recoverable from the list header");
 
+// The map has already framed itself by now, so this is the path where a
+// mid-flight Leaflet zoom animation used to swallow the move and strand the dot.
+await sk.waitForTimeout(1200);
+{
+  const box = await sk.locator(".safestay-me").boundingBox();
+  const vp = sk.viewportSize();
+  assert(
+    box && box.x >= 0 && box.x + box.width <= vp.width && box.y >= 0 && box.y + box.height <= vp.height,
+    "dot is on screen when location arrives after the map has framed",
+  );
+}
+
 await sk.getByRole("button", { name: "Where am I?" }).click();
 await sk.waitForTimeout(900);
 {

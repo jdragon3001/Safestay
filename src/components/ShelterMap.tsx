@@ -54,19 +54,17 @@ function youIcon() {
  * owns everything below, so a plain setView() drops the target behind it.
  */
 function focusOn(m: L.Map, at: Coords, zoom: number) {
-  const mm = m as unknown as { _loaded?: boolean; _animatingZoom?: boolean; _panAnim?: unknown };
-  console.log("[focusOn] in ", JSON.stringify(m.getCenter()), m.getZoom(),
-    "loaded=", mm._loaded, "connected=", m.getContainer().isConnected,
-    "maps=", document.querySelectorAll(".leaflet-container").length,
-    "ownsDot=", m.getContainer().contains(document.querySelector(".safestay-me")),
-    "sameAsDom=", m.getContainer() === document.querySelector(".leaflet-container"),
-    "panes=", m.getContainer().childElementCount);
-  m.setView([at.lat, at.lng], zoom, { animate: false });
-  console.log("[focusOn] mid", JSON.stringify(m.getCenter()), m.getZoom());
-  const p = m.latLngToContainerPoint([at.lat, at.lng]);
-  m.setView(m.containerPointToLatLng([p.x, p.y + m.getSize().y * 0.2]), zoom, { animate: true });
-  console.log("[focusOn] out", JSON.stringify(m.getCenter()), m.getZoom());
-  setTimeout(() => console.log("[focusOn] settled", JSON.stringify(m.getCenter()), m.getZoom()), 1500);
+  const apply = () => {
+    m.setView([at.lat, at.lng], zoom, { animate: false });
+    const p = m.latLngToContainerPoint([at.lat, at.lng]);
+    m.setView(m.containerPointToLatLng([p.x, p.y + m.getSize().y * 0.2]), zoom, { animate: true });
+  };
+  // Leaflet's setView() returns silently without moving if a zoom animation is
+  // still in flight (Map._tryAnimatedZoom bails on _animatingZoom). Geolocation
+  // lands right in that window, which is how the seeker's own dot ended up
+  // stranded off-screen. Wait the animation out rather than dropping the move.
+  if ((m as unknown as { _animatingZoom?: boolean })._animatingZoom) m.once("zoomend", apply);
+  else apply();
 }
 
 type Props = {
@@ -142,7 +140,6 @@ export default function ShelterMap({ shelters, me, selectedId, onSelect, recente
   useEffect(() => {
     const m = map.current;
     if (!m || shelters.length === 0) return;
-    console.log("[frame]", framedWith.current, JSON.stringify(me));
     if (framedWith.current === "me") return;
     if (framedWith.current === "shelters" && !me) return;
 
@@ -156,6 +153,7 @@ export default function ShelterMap({ shelters, me, selectedId, onSelect, recente
         paddingTopLeft: [48, 40],
         paddingBottomRight: [48, Math.round(m.getSize().y * 0.46)],
         maxZoom: 15,
+        animate: false,
       });
     }
     framedWith.current = me ? "me" : "shelters";
