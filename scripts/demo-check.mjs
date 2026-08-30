@@ -1,0 +1,153 @@
+/**
+ * One runnable check for the whole demo: a seeker holds a bed, the admin sees
+ * the hold appear live, marks them arrived, and the public count settles.
+ * Also shoots screenshots at phone and desktop widths.
+ *
+ *   node scripts/demo-check.mjs [baseUrl]
+ */
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+
+const BASE = process.argv[2] ?? "http://127.0.0.1:3210";
+const SHOTS = "screenshots";
+mkdirSync(SHOTS, { recursive: true });
+
+const ok = (label) => process.stdout.write((`  ok  ${label}`) + "\n");
+function assert(cond, label) {
+  if (!cond) throw new Error(`FAILED: ${label}`);
+  ok(label);
+}
+
+const browser = await chromium.launch();
+
+// ---- seeker: a woman with a phone, standing near downtown Bloomington ----
+const phone = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  geolocation: { latitude: 39.1653, longitude: -86.5264 },
+  permissions: ["geolocation"],
+  locale: "en-US",
+});
+const seeker = await phone.newPage();
+await seeker.goto(BASE, { waitUntil: "networkidle" });
+await seeker.screenshot({ path: `${SHOTS}/1-onboarding.png` });
+
+await seeker.getByRole("button", { name: "A woman" }).click();
+await seeker.getByRole("button", { name: "Show shelters near me" }).click();
+await seeker.waitForSelector("text=places have room", { timeout: 15000 });
+await seeker.waitForTimeout(1500);
+await seeker.screenshot({ path: `${SHOTS}/2-map.png` });
+ok("seeker reached the map with location");
+
+// Pick the shelter the admin we log into owns.
+// The dot must be on screen, not merely rendered somewhere off the viewport.
+{
+  const dot = seeker.locator(".safestay-me");
+  await dot.waitFor({ state: "visible", timeout: 10000 });
+  const box = await dot.boundingBox();
+  const vp = seeker.viewportSize();
+  assert(
+    box && box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height,
+    "the you-are-here dot is inside the viewport",
+  );
+}
+
+await seeker.getByRole("button", { name: /Anchor House/ }).first().click();
+await seeker.waitForTimeout(700);
+await seeker.screenshot({ path: `${SHOTS}/3-shelter.png` });
+
+const before = Number(
+  await seeker.getByTestId("sheet-available").textContent(),
+);
+
+// ---- admin: staff at the Anchor House intake desk ----
+const desk = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+const admin = await desk.newPage();
+await admin.goto(`${BASE}/admin/login`, { waitUntil: "networkidle" });
+await admin.screenshot({ path: `${SHOTS}/5-admin-login.png` });
+await admin.getByLabel("Email").fill("shelter1@safestay.demo"); // Anchor House, alphabetically first
+await admin.getByLabel("Password").fill("demo1234");
+await admin.getByRole("button", { name: "Sign in" }).click();
+await admin.waitForSelector('[data-testid="arrivals"]', { timeout: 20000 });
+assert(
+  await admin.getByTestId("no-arrivals").isVisible(),
+  "admin starts with no arrivals",
+);
+await admin.screenshot({ path: `${SHOTS}/6-admin-empty.png` });
+
+// ---- the moment that matters ----
+await seeker.getByRole("button", { name: /Hold a bed/ }).click();
+await seeker.waitForSelector("text=Show this code at the door", { timeout: 15000 });
+const code = (await seeker.locator("p.text-lamp").first().textContent()).trim();
+assert(/^[A-Z0-9]{4}$/.test(code), `seeker got a readable hold code (${code})`);
+await seeker.waitForTimeout(800);
+await seeker.screenshot({ path: `${SHOTS}/4-ticket.png` });
+
+await admin.waitForSelector(`text=${code}`, { timeout: 10000 });
+ok(`admin saw hold ${code} pushed in live, no refresh`);
+await admin.screenshot({ path: `${SHOTS}/7-admin-arrival.png` });
+
+// ---- admin checks them in ----
+await admin.getByRole("button", { name: "Arrived" }).first().click();
+await admin.waitForSelector('[data-testid="no-arrivals"]', { timeout: 10000 });
+ok("marking arrived clears the hold and fills the bed");
+
+// ---- the seeker's ticket is spent; a fresh device sees the lower count ----
+const fresh = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const other = await fresh.newPage();
+await other.goto(BASE, { waitUntil: "networkidle" });
+await other.getByRole("button", { name: "A woman" }).click();
+await other.getByRole("button", { name: /Skip location/ }).click();
+await other.waitForSelector("text=places have room", { timeout: 15000 });
+await other.getByRole("button", { name: /Anchor House/ }).first().click();
+await other.waitForTimeout(600);
+const after = Number(await other.getByTestId("sheet-available").textContent());
+assert(after === before - 1, `public count dropped ${before} → ${after} after check-in`);
+
+// ---- returning visitor: onboarding is skipped, location must STILL happen ----
+const returning = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  geolocation: { latitude: 39.1653, longitude: -86.5264 },
+  permissions: ["geolocation"],
+});
+const back = await returning.newPage();
+await back.goto(BASE, { waitUntil: "networkidle" });
+await back.getByRole("button", { name: "A woman" }).click();
+await back.getByRole("button", { name: "Show shelters near me" }).click();
+await back.waitForSelector("text=Closest first", { timeout: 15000 });
+await back.reload({ waitUntil: "networkidle" });
+await back.waitForSelector("text=Closest first", { timeout: 15000 });
+assert(
+  await back.getByText(/\d+ min$/).first().isVisible(),
+  "returning visitor is located again without onboarding",
+);
+
+// ---- someone who skipped location can turn it back on ----
+const skipper = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  geolocation: { latitude: 39.1653, longitude: -86.5264 },
+  permissions: ["geolocation"],
+});
+const sk = await skipper.newPage();
+await sk.goto(BASE, { waitUntil: "networkidle" });
+await sk.getByRole("button", { name: "A woman" }).click();
+await sk.getByRole("button", { name: /Skip location/ }).click();
+await sk.waitForSelector("text=All shelters", { timeout: 15000 });
+await sk.getByRole("button", { name: "Use my location" }).click();
+await sk.waitForSelector("text=Closest first", { timeout: 15000 });
+ok("skipping location is recoverable from the list header");
+
+await sk.getByRole("button", { name: "Where am I?" }).click();
+await sk.waitForTimeout(900);
+{
+  const box = await sk.locator(".safestay-me").boundingBox();
+  const vp = sk.viewportSize();
+  assert(
+    box && Math.abs(box.x + box.width / 2 - vp.width / 2) < 40,
+    "\"Where am I?\" recenters the map on the dot",
+  );
+}
+await sk.screenshot({ path: `${SHOTS}/8-located.png` });
+
+await browser.close();
+process.stdout.write(("\nAll demo checks passed. Screenshots in ./screenshots\n") + "\n");

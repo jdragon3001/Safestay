@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+/* SafeStay's world is a porch light left on at dusk: sodium-amber streetlight,
+   warm lamplight through a window, an oatmeal wool blanket, painted cinderblock,
+   a brown paper ticket. Not a clinic, not a startup. Everything below comes from
+   that room. Committed to one warm "paper" look — no dark mode. */
+@theme {
+  --color-canvas: #f6f2ec; /* oatmeal blanket */
+  --color-surface: #fffdf9; /* paper */
+  --color-sunk: #f0eae1; /* inset — inputs sit below the surface */
+
+  --color-ink: #1e242d; /* dusk sky, not black */
+  --color-ink-2: #5b6472;
+  --color-ink-3: #8d95a1;
+
+  --color-line: rgba(30, 36, 45, 0.1);
+  --color-line-2: rgba(30, 36, 45, 0.16);
+
+  --color-lamp: #b4541a; /* the light in the window — brand only */
+  --color-lamp-soft: #fbf0e4;
+
+  /* Status is the only other place colour is allowed. */
+  --color-open: #3d8b59; /* the porch light is on */
+  --color-few: #b8791a; /* sodium streetlight */
+  --color-full: #a2443b; /* red clay, not an alarm */
+  --color-open-soft: #e8f2ea;
+  --color-few-soft: #fbf1de;
+  --color-full-soft: #f8eae8;
+
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+
+  --radius-card: 14px;
+  --radius-sheet: 22px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    overscroll-behavior-y: none;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* Any number that changes must not shift the layout under a thumb. */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+  button {
+    transition: transform 120ms var(--ease-out), background-color 140ms var(--ease-out),
+      border-color 140ms var(--ease-out);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-lamp);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* One lift shadow, used only on things that physically sit above the page:
+     the bottom sheet and the ticket. Everything else is tonal. */
+  .lift {
+    box-shadow: 0 0 0 1px rgba(30, 36, 45, 0.06), 0 1px 2px -1px rgba(30, 36, 45, 0.08),
+      0 8px 24px -8px rgba(30, 36, 45, 0.18);
+  }
+  .btn-primary,
+  .btn-quiet {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl font-medium select-none;
+    min-height: 52px;
+    padding: 0 20px;
+    font-size: 15px;
+  }
+  .btn-primary {
+    @apply bg-ink text-canvas;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #2b333e;
+  }
+  .btn-primary:disabled {
+    @apply bg-ink-3 text-canvas;
+    opacity: 0.6;
+  }
+  .btn-quiet {
+    @apply bg-surface text-ink border border-line;
+  }
+  .btn-quiet:hover {
+    border-color: var(--color-line-2);
+  }
+}
+
+/* Leaflet's own chrome, toned down to match the paper. */
+.leaflet-container {
+  background: #eceae6;
+  font-family: var(--font-sans);
+  /* Leaflet's panes carry z-index 400–800. Pinning the container to its own
+     stacking context keeps them from painting over the bottom sheet. */
+  z-index: 0;
+  isolation: isolate;
+}
+/* The "you are here" dot. Pulse is opacity+transform only, so it stays cheap. */
+.safestay-me {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1a73e8;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(26, 115, 232, 0.35), 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.safestay-me::before {
+  content: "";
+  position: absolute;
+  inset: -13px;
+  border-radius: 50%;
+  background: rgba(26, 115, 232, 0.18);
+  animation: safestay-ping 2.4s var(--ease-out) infinite;
+}
+@keyframes safestay-ping {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.9;
+  }
+  70%,
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+.leaflet-control-attribution {
+  background: rgba(255, 253, 249, 0.8) !important;
+  font-size: 10px !important;
+  color: var(--color-ink-3) !important;
+}
+.leaflet-control-zoom a {
+  color: var(--color-ink) !important;
+  border-color: var(--color-line) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

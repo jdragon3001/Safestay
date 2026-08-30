@@ -1,0 +1,119 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  countdown,
+  directionsHref,
+  KIND_LABEL,
+  telHref,
+  type Hold,
+} from "@/lib/safestay";
+import { LampMark } from "./Onboarding";
+
+/**
+ * The signature object: a paper ticket stub. A held bed should feel like
+ * something you are carrying, not a row in a database — the code is huge
+ * because someone will read it aloud at a desk, and the clock is a warm bar
+ * that drains rather than a red timer that panics.
+ */
+export default function HoldTicket({
+  hold,
+  walkMins,
+  onCancel,
+  onExpired,
+}: {
+  hold: Hold;
+  walkMins: number | null;
+  onCancel: () => void;
+  onExpired: () => void;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const { expired, secs, label } = countdown(hold.expires_at, now);
+  useEffect(() => {
+    if (expired) onExpired();
+  }, [expired, onExpired]);
+
+  const pct = Math.max(0, Math.min(100, (secs / (30 * 60)) * 100));
+  const tight = secs < 5 * 60;
+  const enoughTime = walkMins != null && secs > walkMins * 60;
+
+  return (
+    <main className="min-h-dvh flex flex-col px-5 py-6 max-w-md mx-auto">
+      <div className="flex items-center gap-2.5 mb-6">
+        <LampMark />
+        <span className="font-display text-[17px] font-semibold tracking-tight">SafeStay</span>
+      </div>
+
+      <div className="flex-1 flex flex-col justify-center">
+        <div className="bg-surface rounded-sheet lift overflow-hidden">
+          <div className="px-6 pt-7 pb-6 text-center">
+            <p className="text-[13px] font-medium text-ink-2 tracking-wide uppercase">
+              Bed held for you
+            </p>
+            <p className="font-display text-[22px] font-semibold mt-3 leading-tight">
+              {hold.shelter_name}
+            </p>
+            <p className="text-[14px] text-ink-2 mt-1">{hold.shelter_address}</p>
+            <p className="text-[13px] text-ink-3 mt-2">{KIND_LABEL[hold.kind]}</p>
+          </div>
+
+          {/* The tear line. */}
+          <div className="relative h-6">
+            <span className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-canvas" />
+            <span className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-canvas" />
+            <span className="absolute inset-x-5 top-1/2 border-t-2 border-dashed border-line-2" />
+          </div>
+
+          <div className="px-6 pb-7 text-center">
+            <p className="text-[13px] text-ink-2">Show this code at the door</p>
+            <p className="font-display num text-[68px] leading-none font-semibold tracking-[0.1em] mt-3 text-lamp">
+              {hold.code}
+            </p>
+
+            <div className="mt-7">
+              <div className="h-2 rounded-full bg-sunk overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-[width] duration-1000 ease-linear"
+                  style={{ width: `${pct}%`, background: tight ? "#b8791a" : "#3d8b59" }}
+                />
+              </div>
+              <p className="num font-display text-[30px] font-semibold mt-3 leading-none">{label}</p>
+              <p className="text-[12.5px] text-ink-3 mt-1.5">left to get there and check in</p>
+              <p className="text-[13.5px] text-ink-2 mt-3 px-2 leading-relaxed">
+                {walkMins == null
+                  ? "Head over when you can — the bed is yours until the clock runs out."
+                  : enoughTime
+                    ? `It's about a ${walkMins} minute walk. You have time.`
+                    : `It's about a ${walkMins} minute walk — call them if you can't make it.`}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2.5 mt-5">
+          <a className="btn-primary w-full" href={directionsHref(hold.lat, hold.lng)} target="_blank" rel="noopener">
+            Walking directions
+          </a>
+          {hold.shelter_phone && (
+            <a className="btn-quiet w-full" href={telHref(hold.shelter_phone)}>
+              Call {hold.shelter_phone}
+            </a>
+          )}
+          <button
+            className="w-full text-[13.5px] text-ink-3 py-3 hover:text-full"
+            onClick={() => {
+              if (confirm("Give up this bed? Someone else may take it.")) onCancel();
+            }}
+          >
+            I&apos;m not going — release this bed
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}

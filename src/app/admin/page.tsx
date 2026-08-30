@@ -1,0 +1,300 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+import { countdown, KIND_LABEL, type BedKind } from "@/lib/safestay";
+import { LampMark } from "@/components/Onboarding";
+
+type BedRow = { kind: BedKind; total: number; occupied: number };
+type Res = {
+  id: string;
+  kind: BedKind;
+  code: string;
+  expires_at: string;
+  created_at: string;
+};
+
+const ORDER: BedKind[] = ["male", "female", "family"];
+
+export default function Admin() {
+  const router = useRouter();
+  const [shelter, setShelter] = useState<{ id: string; name: string } | null>(null);
+  const [beds, setBeds] = useState<BedRow[]>([]);
+  const [holds, setHolds] = useState<Res[]>([]);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const load = useCallback(async (shelterId: string) => {
+    const [{ data: b }, { data: r }] = await Promise.all([
+      supabase.from("bed_types").select("kind,total,occupied").eq("shelter_id", shelterId),
+      supabase
+        .from("reservations")
+        .select("id,kind,code,expires_at,created_at")
+        .eq("shelter_id", shelterId)
+        .eq("status", "held")
+        .gt("expires_at", new Date().toISOString())
+        .order("expires_at"),
+    ]);
+    setBeds((b as BedRow[]) ?? []);
+    setHolds((r as Res[]) ?? []);
+  }, []);
+
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    (async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) return router.replace("/admin/login");
+
+      const { data: link } = await supabase
+        .from("shelter_admins")
+        .select("shelter_id, shelters(id,name)")
+        .limit(1)
+        .single();
+      const s = (link as { shelters: { id: string; name: string } } | null)?.shelters;
+      if (!s) return router.replace("/admin/login");
+      setShelter(s);
+      load(s.id);
+
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+
+      channel = supabase
+        .channel("admin")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "reservations", filter: `shelter_id=eq.${s.id}` },
+          (payload) => {
+            const row = payload.new as Res & { status?: string };
+            // A person is walking here right now — that deserves an interruption.
+            if (payload.eventType === "INSERT" && Notification?.permission === "granted") {
+              new Notification("Bed reserved", {
+                body: `${KIND_LABEL[row.kind]} · code ${row.code} · arriving within 30 min`,
+              });
+            }
+            load(s.id);
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "bed_types", filter: `shelter_id=eq.${s.id}` },
+          () => load(s.id),
+        )
+        .subscribe();
+    })();
+    return () => {
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [router, load]);
+
+  const rows = useMemo(
+    () =>
+      ORDER.filter((k) => beds.some((b) => b.kind === k)).map((k) => {
+        const b = beds.find((x) => x.kind === k)!;
+        const held = holds.filter((h) => h.kind === k).length;
+        return { ...b, held, available: Math.max(0, b.total - b.occupied - held) };
+      }),
+    [beds, holds],
+  );
+
+  const live = holds.filter((h) => !countdown(h.expires_at).expired);
+
+  async function adjust(kind: BedKind, field: "total" | "occupied", delta: number) {
+    if (!shelter) return;
+    const b = beds.find((x) => x.kind === kind)!;
+    const next = { ...b, [field]: b[field] + delta };
+    if (next.total < 0 || next.occupied < 0 || next.occupied > next.total) return;
+    setBeds((prev) => prev.map((x) => (x.kind === kind ? next : x))); // optimistic
+    await supabase
+      .from("bed_types")
+      .update({ [field]: next[field] })
+      .eq("shelter_id", shelter.id)
+      .eq("kind", kind);
+  }
+
+  if (!shelter)
+    return (
+      <div className="min-h-dvh grid place-items-center opacity-60">
+        <LampMark />
+      </div>
+    );
+
+  return (
+    <main className="min-h-dvh">
+      <header className="bg-surface border-b border-line">
+        <div className="max-w-4xl mx-auto flex items-center justify-between px-5 py-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <LampMark />
+            <div className="min-w-0">
+              <div className="font-display text-[15px] font-semibold leading-none truncate">
+                {shelter.name}
+              </div>
+              <div className="text-[11.5px] text-ink-3 mt-1">Tonight&apos;s beds</div>
+            </div>
+          </div>
+          <button
+            className="text-[13px] text-ink-3 hover:text-ink px-2 py-1"
+            onClick={async () => {
+              await supabase.auth.signOut();
+              router.replace("/admin/login");
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <div className="max-w-4xl mx-auto px-5 py-7">
+        {/* Focal: what is free right now, and who is on the way. */}
+        <section>
+          <h2 className="text-[13px] font-medium text-ink-2 mb-3">Beds</h2>
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            {rows.map((r) => (
+              <div key={r.kind} className="bg-surface border border-line rounded-card p-4">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-[13px] font-medium">{KIND_LABEL[r.kind]}</span>
+                  <span className="text-[11.5px] text-ink-3 num">{r.total} total</span>
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span
+                    className={`font-display num text-[42px] leading-none font-semibold ${
+                      r.available === 0 ? "text-ink-3" : r.available <= 2 ? "text-few" : "text-open"
+                    }`}
+                  >
+                    {r.available}
+                  </span>
+                  <span className="text-[12.5px] text-ink-2">free now</span>
+                </div>
+                <p className="text-[12px] text-ink-3 mt-1.5 num">
+                  {r.occupied} filled{r.held > 0 ? ` · ${r.held} held` : ""}
+                </p>
+
+                <div className="mt-4 flex flex-col gap-2">
+                  <Stepper
+                    label="Filled"
+                    value={r.occupied}
+                    onDec={() => adjust(r.kind, "occupied", -1)}
+                    onInc={() => adjust(r.kind, "occupied", 1)}
+                    canDec={r.occupied > 0}
+                    canInc={r.occupied < r.total}
+                  />
+                  <Stepper
+                    label="Capacity"
+                    value={r.total}
+                    onDec={() => adjust(r.kind, "total", -1)}
+                    onInc={() => adjust(r.kind, "total", 1)}
+                    canDec={r.total > r.occupied}
+                    canInc
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-8" data-testid="arrivals">
+          <h2 className="text-[13px] font-medium text-ink-2 mb-3">
+            On the way{live.length > 0 && <span className="text-ink-3"> · {live.length}</span>}
+          </h2>
+
+          {live.length === 0 ? (
+            <p data-testid="no-arrivals" className="bg-surface border border-line rounded-card px-5 py-8 text-center text-[13.5px] text-ink-3">
+              Nobody is holding a bed right now.
+              <br />
+              Reservations appear here the moment they&apos;re made.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {live.map((h) => (
+                <Arrival key={h.id} res={h} tick={tick} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Stepper({
+  label,
+  value,
+  onDec,
+  onInc,
+  canDec,
+  canInc,
+}: {
+  label: string;
+  value: number;
+  onDec: () => void;
+  onInc: () => void;
+  canDec: boolean;
+  canInc: boolean;
+}) {
+  const btn =
+    "w-11 h-11 rounded-[11px] border border-line bg-surface text-[19px] leading-none text-ink " +
+    "disabled:opacity-30 disabled:cursor-not-allowed hover:border-line-2";
+  return (
+    <div className="flex items-center justify-between gap-2 bg-canvas rounded-xl p-1.5 pl-3">
+      <span className="text-[12.5px] text-ink-2">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <button className={btn} onClick={onDec} disabled={!canDec} aria-label={`One fewer ${label}`}>
+          −
+        </button>
+        <span className="num w-7 text-center text-[15px] font-medium">{value}</span>
+        <button className={btn} onClick={onInc} disabled={!canInc} aria-label={`One more ${label}`}>
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Mirrors the seeker's paper stub, so the code on the phone matches the screen. */
+function Arrival({ res, tick }: { res: Res; tick: number }) {
+  const [busy, setBusy] = useState(false);
+  void tick; // re-render each second for the countdown
+  const { label, secs } = countdown(res.expires_at);
+  const tight = secs < 5 * 60;
+
+  async function act(fn: "mark_arrived" | "mark_no_show") {
+    setBusy(true);
+    await supabase.rpc(fn, { p_id: res.id });
+    setBusy(false);
+  }
+
+  return (
+    <div className="bg-surface border border-line rounded-card px-4 py-3.5 flex items-center gap-4 flex-wrap">
+      <span className="font-display num text-[30px] font-semibold tracking-[0.08em] text-lamp leading-none">
+        {res.code}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13.5px] font-medium">{KIND_LABEL[res.kind]}</span>
+        <span className={`block text-[12.5px] num mt-0.5 ${tight ? "text-few" : "text-ink-3"}`}>
+          {label} left to arrive
+        </span>
+      </span>
+      <span className="flex gap-2">
+        <button
+          disabled={busy}
+          onClick={() => act("mark_arrived")}
+          className="h-11 px-4 rounded-xl bg-open text-surface text-[13.5px] font-medium disabled:opacity-50"
+        >
+          Arrived
+        </button>
+        <button
+          disabled={busy}
+          onClick={() => act("mark_no_show")}
+          className="h-11 px-4 rounded-xl bg-surface border border-line text-[13.5px] text-ink-2 disabled:opacity-50 hover:border-line-2"
+        >
+          No-show
+        </button>
+      </span>
+    </div>
+  );
+}
