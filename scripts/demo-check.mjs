@@ -83,7 +83,7 @@ assert(
 );
 await seeker.getByPlaceholder("e.g. Marcus").fill(GUEST);
 await seeker.getByRole("button", { name: /Hold a bed/ }).click();
-await seeker.waitForSelector("text=Give this name at the door", { timeout: 15000 });
+await seeker.waitForSelector("text=Give your name at the door", { timeout: 15000 });
 const code = (await seeker.locator("p.text-lamp").first().textContent()).trim();
 assert(code === GUEST, `the ticket shows the guest name (${code})`);
 await seeker.waitForTimeout(800);

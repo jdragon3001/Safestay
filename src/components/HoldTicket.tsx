@@ -70,7 +70,7 @@ export default function HoldTicket({
           </div>
 
           <div className="px-6 pb-7 text-center">
-            <p className="text-[13px] text-ink-2">Give this name at the door</p>
+            <p className="text-[13px] text-ink-2">Give your name at the door</p>
             <p className="font-display text-[46px] leading-tight font-semibold mt-2 text-lamp break-words">
               {hold.guest_name}
             </p>
