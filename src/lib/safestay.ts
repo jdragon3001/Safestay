@@ -106,6 +106,7 @@ export function readKind(): BedKind | null {
   return v === "male" || v === "female" || v === "family" ? v : null;
 }
 export const saveKind = (k: BedKind) => localStorage.setItem(PROFILE_KEY, k);
+export const clearKind = () => localStorage.removeItem(PROFILE_KEY);
 
 /**
  * Whether the seeker wants us to use their location. Onboarding only runs once,

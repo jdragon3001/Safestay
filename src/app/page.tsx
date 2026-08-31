@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { supabase } from "@/lib/supabase";
 import {
   clearHoldId,
+  clearKind,
   deviceId,
   directionsHref,
   formatMiles,
@@ -197,7 +198,17 @@ export default function Seeker() {
           <LampMark />
           <div>
             <div className="font-display text-[15px] font-semibold leading-none">SafeStay</div>
-            <div className="text-[11.5px] text-ink-3 mt-1">{KIND_LABEL[kind]}</div>
+            <button
+              onClick={() => {
+                clearKind();
+                setKind(null);
+                setSelectedId(null);
+                setShelters([]);
+              }}
+              className="mt-1 text-[13px] font-medium text-lamp underline underline-offset-2"
+            >
+              Showing {KIND_LABEL[kind].toLowerCase()} — change
+            </button>
           </div>
         </div>
         <p className="text-[12.5px] text-ink-2 text-right leading-tight">
