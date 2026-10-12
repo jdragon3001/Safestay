@@ -92,7 +92,25 @@ export default function ShelterMap({ shelters, me, selectedId, onSelect, recente
     const m = L.map(host.current, {
       zoomControl: false,
       attributionControl: true,
+      scrollWheelZoom: false, // replaced by onWheel below
     }).setView([39.164, -86.539], 14);
+
+    // Trackpad: two fingers sliding moves the map, pinching zooms. Browsers
+    // report a pinch as a wheel event with ctrlKey set, so that is the switch.
+    // ponytail: a mouse scroll wheel now moves the map too (the +/- buttons and
+    // ctrl+wheel still zoom). Telling a wheel from a trackpad is guesswork; add
+    // it only if mouse users complain.
+    let pinch = 0;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (!e.ctrlKey) return void m.panBy([e.deltaX, e.deltaY], { animate: false });
+      // Whole zoom steps keep the map tiles sharp; a pinch adds up to one.
+      pinch -= e.deltaY;
+      if (Math.abs(pinch) < 40) return;
+      m.setZoomAround(m.mouseEventToContainerPoint(e), m.getZoom() + Math.sign(pinch));
+      pinch = 0;
+    };
+    m.getContainer().addEventListener("wheel", onWheel, { passive: false });
     // Esri's topo basemap: keyless, and the closest keyless raster to the plain
     // white-road Google look people expect. (CARTO now watermarks without a key,
     // and OSM's own tile servers block apps that lean on them like this.)
@@ -103,6 +121,9 @@ export default function ShelterMap({ shelters, me, selectedId, onSelect, recente
     L.control.zoom({ position: "topright" }).addTo(m);
     map.current = m;
     return () => {
+      // The container outlives the map, so the listener must go with the map
+      // or it keeps firing at a map that no longer exists.
+      m.getContainer().removeEventListener("wheel", onWheel);
       m.remove();
       map.current = null;
       markers.current = {};
