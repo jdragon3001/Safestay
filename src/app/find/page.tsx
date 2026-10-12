@@ -99,7 +99,9 @@ export default function Seeker() {
 
   const loadShelters = useCallback(async (k: BedKind) => {
     const { data } = await supabase.from("public_shelters").select("*").eq("kind", k);
-    setShelters((data as Shelter[]) ?? []);
+    // Until the database has the "accepting" column, a shelter with no answer is
+    // open, not closed. Without this every shelter read as "not taking people".
+    setShelters(((data as Shelter[]) ?? []).map((row) => ({ ...row, accepting: row.accepting ?? true })));
   }, []);
 
   // ---- live counts: someone else taking the last bed must show up here ----
