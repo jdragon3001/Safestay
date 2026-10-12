@@ -1,34 +1,33 @@
 @import "tailwindcss";
 
-/* SafeStay's world is a porch light left on at dusk: sodium-amber streetlight,
-   warm lamplight through a window, an oatmeal wool blanket, painted cinderblock,
-   a brown paper ticket. Not a clinic, not a startup. Everything below comes from
-   that room. Committed to one warm "paper" look — no dark mode. */
+/* SafeStay looks like a vacancy sign: plain white, dark lettering, and one
+   green that always means "there is a bed here". Nothing else gets a colour
+   unless it is telling you how full a place is. One look — no dark mode. */
 @theme {
-  --color-canvas: #f6f2ec; /* oatmeal blanket */
-  --color-surface: #fffdf9; /* paper */
-  --color-sunk: #f0eae1; /* inset — inputs sit below the surface */
+  --color-canvas: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-sunk: #eef0f3; /* inset — inputs sit below the surface */
 
-  --color-ink: #1e242d; /* dusk sky, not black */
-  --color-ink-2: #5b6472;
-  --color-ink-3: #8d95a1;
+  --color-ink: #1c2530;
+  --color-ink-2: #55606e;
+  --color-ink-3: #6b7684;
 
-  --color-line: rgba(30, 36, 45, 0.1);
-  --color-line-2: rgba(30, 36, 45, 0.16);
+  --color-line: rgba(28, 37, 48, 0.12);
+  --color-line-2: rgba(28, 37, 48, 0.22);
 
-  --color-lamp: #b4541a; /* the light in the window — brand only */
-  --color-lamp-soft: #fbf0e4;
+  /* Brand and "has room" are the same green on purpose. */
+  --color-brand: #0a7f3d;
+  --color-brand-soft: #e3f4ea;
 
-  /* Status is the only other place colour is allowed. */
-  --color-open: #3d8b59; /* the porch light is on */
-  --color-few: #b8791a; /* sodium streetlight */
-  --color-full: #a2443b; /* red clay, not an alarm */
-  --color-open-soft: #e8f2ea;
-  --color-few-soft: #fbf1de;
-  --color-full-soft: #f8eae8;
+  --color-open: #0a7f3d;
+  --color-few: #a86400;
+  --color-full: #b3362b;
+  --color-open-soft: #e3f4ea;
+  --color-few-soft: #fdf0d9;
+  --color-full-soft: #fbeae8;
 
-  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 14px;
   --radius-sheet: 22px;
@@ -40,12 +39,13 @@
   html {
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+    /* Must sit on html: browsers ignore it on body, and pull-to-refresh fires. */
+    overscroll-behavior-y: none;
   }
   body {
     background: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    overscroll-behavior-y: none;
   }
   h1,
   h2,
@@ -68,7 +68,7 @@
       border-color 140ms var(--ease-out);
   }
   :focus-visible {
-    outline: 2px solid var(--color-lamp);
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
 }
@@ -88,13 +88,13 @@
     font-size: 15px;
   }
   .btn-primary {
-    @apply bg-ink text-canvas;
+    @apply bg-brand text-white font-bold;
   }
   .btn-primary:hover:not(:disabled) {
-    background: #2b333e;
+    background: #086b33;
   }
   .btn-primary:disabled {
-    @apply bg-ink-3 text-canvas;
+    @apply bg-ink-3 text-white;
     opacity: 0.6;
   }
   .btn-quiet {
@@ -105,9 +105,9 @@
   }
 }
 
-/* Leaflet's own chrome, toned down to match the paper. */
+/* Leaflet's own chrome, toned down to match. */
 .leaflet-container {
-  background: #eceae6;
+  background: var(--color-sunk);
   font-family: var(--font-sans);
   /* Leaflet's panes carry z-index 400–800. Pinning the container to its own
      stacking context keeps them from painting over the bottom sheet. */
@@ -144,9 +144,13 @@
 }
 
 .leaflet-control-attribution {
-  background: rgba(255, 253, 249, 0.8) !important;
+  background: rgba(255, 255, 255, 0.8) !important;
   font-size: 10px !important;
   color: var(--color-ink-3) !important;
+}
+/* Leaflet paints a blue flash over any link you tap, the zoom buttons included. */
+.leaflet-container .leaflet-bar a {
+  -webkit-tap-highlight-color: transparent;
 }
 .leaflet-control-zoom a {
   color: var(--color-ink) !important;

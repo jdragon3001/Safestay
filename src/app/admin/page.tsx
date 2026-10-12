@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { countdown, KIND_LABEL, type BedKind } from "@/lib/safestay";
-import { LampMark } from "@/components/Onboarding";
+import { BrandMark } from "@/components/Onboarding";
+import ShelterSetup from "@/components/ShelterSetup";
 
+type StaffShelter = { id: string; name: string; approved: boolean; accepting: boolean };
 type BedRow = { kind: BedKind; total: number; occupied: number };
 type Res = {
   id: string;
@@ -19,7 +21,11 @@ const ORDER: BedKind[] = ["male", "female", "family"];
 
 export default function Admin() {
   const router = useRouter();
-  const [shelter, setShelter] = useState<{ id: string; name: string } | null>(null);
+  const [shelter, setShelter] = useState<StaffShelter | null>(null);
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Bumped once sign-up finishes, to load the shelter that now exists.
+  const [reload, setReload] = useState(0);
   const [beds, setBeds] = useState<BedRow[]>([]);
   const [holds, setHolds] = useState<Res[]>([]);
   const [tick, setTick] = useState(0);
@@ -50,13 +56,22 @@ export default function Admin() {
       const { data: session } = await supabase.auth.getSession();
       if (!session.session) return router.replace("/admin/login");
 
-      const { data: link } = await supabase
+      const { data: link, error: linkError } = await supabase
         .from("shelter_admins")
-        .select("shelter_id, shelters(id,name)")
+        .select("shelter_id, shelters(id,name,approved,accepting)")
         .limit(1)
-        .single();
-      const s = (link as { shelters: { id: string; name: string } } | null)?.shelters;
-      if (!s) return router.replace("/admin/login");
+        .maybeSingle();
+      const s = (link as { shelters: StaffShelter } | null)?.shelters;
+      // A failed lookup is not "no shelter": showing sign-up to existing staff
+      // would be worse than showing nothing.
+      if (linkError) return setLoadError(linkError.message);
+      if (!s) {
+        // Signed in with no shelter: either the platform admin, or a new sign-up.
+        const { data: isPlatform } = await supabase.rpc("is_platform_admin");
+        if (isPlatform) return router.replace("/admin/platform");
+        return setNeedsSetup(true);
+      }
+      setNeedsSetup(false);
       setShelter(s);
       load(s.id);
 
@@ -72,7 +87,13 @@ export default function Admin() {
           (payload) => {
             const row = payload.new as Res & { status?: string };
             // A person is walking here right now — that deserves an interruption.
-            if (payload.eventType === "INSERT" && Notification?.permission === "granted") {
+            // `typeof`, not `Notification?.` — on iPhone the name does not exist at
+            // all, and the throw would skip the reload below.
+            if (
+              payload.eventType === "INSERT" &&
+              typeof Notification !== "undefined" &&
+              Notification.permission === "granted"
+            ) {
               new Notification("Bed reserved", {
                 body: `${row.guest_name} · ${KIND_LABEL[row.kind]} · arriving within 30 min`,
               });
@@ -90,12 +111,13 @@ export default function Admin() {
     return () => {
       if (channel) supabase.removeChannel(channel);
     };
-  }, [router, load]);
+  }, [router, load, reload]);
 
   const rows = useMemo(
     () =>
-      ORDER.filter((k) => beds.some((b) => b.kind === k)).map((k) => {
-        const b = beds.find((x) => x.kind === k)!;
+      // All three kinds, so a shelter can start offering one it skipped at sign-up.
+      ORDER.map((k) => {
+        const b = beds.find((x) => x.kind === k) ?? { kind: k, total: 0, occupied: 0 };
         const held = holds.filter((h) => h.kind === k).length;
         return { ...b, held, available: Math.max(0, b.total - b.occupied - held) };
       }),
@@ -106,21 +128,33 @@ export default function Admin() {
 
   async function adjust(kind: BedKind, field: "total" | "occupied", delta: number) {
     if (!shelter) return;
-    const b = beds.find((x) => x.kind === kind)!;
+    const b = beds.find((x) => x.kind === kind) ?? { kind, total: 0, occupied: 0 };
     const next = { ...b, [field]: b[field] + delta };
     if (next.total < 0 || next.occupied < 0 || next.occupied > next.total) return;
-    setBeds((prev) => prev.map((x) => (x.kind === kind ? next : x))); // optimistic
-    await supabase
-      .from("bed_types")
-      .update({ [field]: next[field] })
-      .eq("shelter_id", shelter.id)
-      .eq("kind", kind);
+    setBeds((prev) => [...prev.filter((x) => x.kind !== kind), next]); // optimistic
+    // Upsert, because a kind skipped at sign-up has no row yet.
+    await supabase.from("bed_types").upsert({ shelter_id: shelter.id, ...next });
   }
+
+  async function setAccepting(accepting: boolean) {
+    if (!shelter) return;
+    setShelter({ ...shelter, accepting }); // optimistic
+    const { error } = await supabase.from("shelters").update({ accepting }).eq("id", shelter.id);
+    if (error) setShelter({ ...shelter, accepting: !accepting });
+  }
+
+  if (needsSetup) return <ShelterSetup onDone={() => setReload((n) => n + 1)} />;
 
   if (!shelter)
     return (
-      <div className="min-h-dvh grid place-items-center opacity-60">
-        <LampMark />
+      <div className="min-h-dvh grid place-items-center px-6 text-center">
+        {loadError ? (
+          <p role="alert" className="text-full">
+            Could not load your shelter: {loadError}. Reload to try again.
+          </p>
+        ) : (
+          <BrandMark />
+        )}
       </div>
     );
 
@@ -129,7 +163,7 @@ export default function Admin() {
       <header className="bg-surface border-b border-line">
         <div className="max-w-4xl mx-auto flex items-center justify-between px-5 py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <LampMark />
+            <BrandMark />
             <div className="min-w-0">
               <div className="font-display text-[15px] font-semibold leading-none truncate">
                 {shelter.name}
@@ -150,6 +184,37 @@ export default function Admin() {
       </header>
 
       <div className="max-w-4xl mx-auto px-5 py-7">
+        {!shelter.approved && (
+          <p className="mb-5 rounded-card bg-few-soft text-ink px-4 py-3.5 text-[14px] leading-relaxed">
+            <strong>Waiting for approval.</strong> We check every new shelter before it appears on
+            the map. You can set your bed counts now — they go live the moment you&apos;re approved.
+          </p>
+        )}
+
+        {/* One switch for "we are shut", so nobody has to zero every count by hand. */}
+        <section
+          className={`mb-7 rounded-card border px-4 py-4 flex items-center justify-between gap-4 flex-wrap ${
+            shelter.accepting ? "bg-surface border-line" : "bg-full-soft border-full/30"
+          }`}
+        >
+          <div className="min-w-0 flex-1 basis-56">
+            <div className="text-[17px] font-bold" data-testid="intake-status">
+              {shelter.accepting ? "Open — taking people" : "Closed — not accepting people"}
+            </div>
+            <p className="text-[13.5px] text-ink-2 mt-0.5">
+              {shelter.accepting
+                ? "People can see your free beds and hold one."
+                : "You show as closed and nobody new can hold a bed. People already on the way keep theirs."}
+            </p>
+          </div>
+          <button
+            onClick={() => setAccepting(!shelter.accepting)}
+            className={shelter.accepting ? "btn-quiet" : "btn-primary"}
+          >
+            {shelter.accepting ? "Not accepting people" : "Start accepting people"}
+          </button>
+        </section>
+
         {/* Focal: what is free right now, and who is on the way. */}
         <section>
           <h2 className="text-[13px] font-medium text-ink-2 mb-3">Beds</h2>
@@ -271,7 +336,7 @@ function Arrival({ res, tick }: { res: Res; tick: number }) {
   return (
     <div className="bg-surface border border-line rounded-card px-4 py-3.5 flex items-center gap-4 flex-wrap">
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-[19px] font-semibold text-lamp leading-tight truncate">
+        <span className="block font-display text-[19px] font-semibold text-brand leading-tight truncate">
           {res.guest_name}
         </span>
         <span className="block text-[13px] mt-0.5">{KIND_LABEL[res.kind]}</span>

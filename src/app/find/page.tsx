@@ -1,3 +1,4 @@
+// f01-uiux · structure: map over a two-part list (has room / full) · differs from last on: structure
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,12 +30,12 @@ import {
   type Hold,
   type Shelter,
 } from "@/lib/safestay";
-import Onboarding, { LampMark } from "@/components/Onboarding";
+import Onboarding, { BrandMark } from "@/components/Onboarding";
 import HoldTicket from "@/components/HoldTicket";
 
 const ShelterMap = dynamic(() => import("@/components/ShelterMap"), {
   ssr: false,
-  loading: () => <div className="h-full w-full bg-[#eceae6]" />,
+  loading: () => <div className="h-full w-full bg-sunk" />,
 });
 
 export default function Seeker() {
@@ -48,6 +49,7 @@ export default function Seeker() {
   const [recenter, setRecenter] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const device = useRef<string>("");
 
   // ---- boot: everything the seeker "is" lives in their own browser ----
@@ -61,11 +63,14 @@ export default function Seeker() {
         ? supabase.rpc("get_reservation", { p_id: id, p_device: device.current })
         : Promise.resolve({ data: null }));
       const r = (data as Hold[] | null)?.[0];
-      const live = r && r.status === "held" && new Date(r.expires_at) > new Date();
-      if (id && !live) clearHoldId();
+      // Keep the hold after its 30 minutes are up, so the ticket can ask whether
+      // the bed was really there. Released by the person, or a day old: drop it.
+      const recent =
+        r && r.status !== "cancelled" && Date.now() - new Date(r.expires_at).getTime() < 12 * 3600e3;
+      if (id && !recent) clearHoldId();
       if (cancelled) return;
       setKind(savedKind);
-      if (live) setHold(r);
+      if (recent) setHold(r);
       setReady(true);
     })();
     return () => {
@@ -127,8 +132,6 @@ export default function Seeker() {
     return withDist;
   }, [shelters, me]);
 
-  const openCount = shelters.reduce((n, s) => n + (s.available > 0 ? 1 : 0), 0);
-
   async function reserve(s: Shelter, name: string) {
     setBusy(true);
     setError(null);
@@ -162,10 +165,25 @@ export default function Seeker() {
     setHold(null);
   }
 
-  const expire = useCallback(() => {
+  function dropHold() {
     clearHoldId();
     setHold(null);
-  }, []);
+  }
+
+  async function reportOutcome(gotBed: boolean) {
+    if (!hold) return;
+    await supabase.rpc("report_outcome", {
+      p_id: hold.id,
+      p_device: device.current,
+      p_got_bed: gotBed,
+    });
+    dropHold();
+    setNotice(
+      gotBed
+        ? "Glad you made it. Thank you for telling us."
+        : "We’re sorry. We’ve reported that shelter. Here are other places with room.",
+    );
+  }
 
   if (!ready) return <Splash />;
 
@@ -175,7 +193,8 @@ export default function Seeker() {
         hold={hold}
         walkMins={me ? walkMinutes(milesBetween(me, hold)) : null}
         onCancel={release}
-        onExpired={expire}
+        onOutcome={reportOutcome}
+        onDismiss={dropHold}
       />
     );
 
@@ -193,31 +212,34 @@ export default function Seeker() {
 
   return (
     <main className="h-dvh flex flex-col overflow-hidden">
-      <header className="flex items-center justify-between px-4 py-3 bg-surface border-b border-line z-10">
-        <div className="flex items-center gap-2.5">
-          <LampMark />
-          <div>
-            <div className="font-display text-[15px] font-semibold leading-none">SafeStay</div>
-            <button
-              onClick={() => {
-                clearKind();
-                setKind(null);
-                setSelectedId(null);
-                setShelters([]);
-              }}
-              className="mt-1 text-[13px] font-medium text-lamp underline underline-offset-2"
-            >
-              Showing {KIND_LABEL[kind].toLowerCase()} — change
-            </button>
-          </div>
+      <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3.5 py-2.5 bg-surface border-b border-line z-10">
+        <div className="flex items-center gap-1.5">
+          <BrandMark />
+          <span className="text-[15px] font-extrabold tracking-tight">SafeStay</span>
         </div>
-        <p className="text-[12.5px] text-ink-2 text-right leading-tight">
-          <span className="num font-display text-[17px] font-semibold text-ink block leading-none">
-            {openCount}
-          </span>
-          {openCount === 1 ? "place has room" : "places have room"}
-        </p>
+        <button
+          onClick={() => {
+            clearKind();
+            setKind(null);
+            setSelectedId(null);
+            setShelters([]);
+          }}
+          className="h-10 px-3 rounded-full border border-line-2 text-[13px] font-semibold whitespace-nowrap"
+        >
+          {KIND_LABEL[kind]}
+          <span className="ml-1.5 font-medium text-brand underline underline-offset-2">Change</span>
+        </button>
+        <span />
       </header>
+
+      {notice && (
+        <button
+          onClick={() => setNotice(null)}
+          className="w-full text-left bg-brand-soft px-4 py-3 text-[14.5px] font-medium z-10"
+        >
+          {notice} <span className="underline text-ink-2">Close</span>
+        </button>
+      )}
 
       <div className="relative flex-1 min-h-0">
         <div className="absolute inset-0 z-0">
@@ -266,14 +288,16 @@ function Splash() {
   return (
     <div className="min-h-dvh grid place-items-center">
       <div className="flex items-center gap-2.5 opacity-60">
-        <LampMark />
+        <BrandMark />
         <span className="font-display text-[17px] font-semibold">SafeStay</span>
       </div>
     </div>
   );
 }
 
-/** The resting state: the map above, a scrollable list of places below. */
+type Row = { s: Shelter; mi: number | null };
+
+/** The resting state: the map above, a searchable list of places below. */
 function ListSheet({
   rows,
   located,
@@ -282,78 +306,138 @@ function ListSheet({
   onLocate,
   onRecenter,
 }: {
-  rows: { s: Shelter; mi: number | null }[];
+  rows: Row[];
   located: boolean;
   locating: boolean;
   onPick: (id: string) => void;
   onLocate: () => void;
   onRecenter: () => void;
 }) {
+  const [q, setQ] = useState("");
+  const [tall, setTall] = useState(false);
+  const needle = q.trim().toLowerCase();
+  const shown = needle
+    ? rows.filter(({ s }) => `${s.name} ${s.address}`.toLowerCase().includes(needle))
+    : rows;
+  // `rows` arrives sorted, so each half keeps its closest-first order.
+  const open = shown.filter((r) => r.s.available > 0);
+  const closed = shown.filter((r) => r.s.available <= 0);
+
   return (
-    <div className="absolute inset-x-0 bottom-0 z-10 max-h-[54%] bg-surface rounded-t-sheet lift flex flex-col">
-      <div className="pt-2.5 pb-1 grid place-items-center shrink-0">
-        <span className="w-9 h-1 rounded-full bg-line-2" />
+    <div
+      className={`absolute inset-x-0 bottom-0 z-10 bg-surface lift flex flex-col ${
+        tall ? "top-0" : "max-h-[56%] rounded-t-sheet"
+      }`}
+    >
+      <div className="px-4 pt-4 pb-1 shrink-0">
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          // The keyboard covers the bottom half, so searching takes the whole screen.
+          onFocus={() => setTall(true)}
+          placeholder="Search by shelter name or street"
+          aria-label="Search shelters"
+          enterKeyHint="search"
+          className="w-full h-12 px-4 rounded-xl bg-sunk border border-line text-[16px]
+                     placeholder:text-ink-3 focus:border-line-2 focus:bg-surface outline-none"
+        />
+        <div className="flex items-center justify-between">
+          <button
+            onClick={located ? onRecenter : onLocate}
+            disabled={locating}
+            className="h-11 text-[14px] font-semibold text-brand disabled:text-ink-3"
+          >
+            {locating ? "Finding you…" : located ? "Show where I am" : "Use my location"}
+          </button>
+          <button
+            onClick={() => setTall((t) => !t)}
+            className="h-11 text-[14px] font-semibold text-brand"
+          >
+            {tall ? "Show the map" : "See the full list"}
+          </button>
+        </div>
       </div>
-      <div className="px-5 pb-2.5 flex items-center justify-between gap-3 shrink-0">
-        <h2 className="text-[13px] font-medium text-ink-2">
-          {located ? "Closest first" : "All shelters"}
-        </h2>
-        <button
-          onClick={located ? onRecenter : onLocate}
-          disabled={locating}
-          className="text-[12.5px] font-medium text-lamp disabled:text-ink-3"
-        >
-          {locating ? "Finding you…" : located ? "Where am I?" : "Use my location"}
-        </button>
-      </div>
+
       <div className="overflow-y-auto px-3 pb-5">
-        {rows.length === 0 && (
-          <p className="text-center text-[14px] text-ink-3 py-10 px-6">
+        {rows.length === 0 ? (
+          <p className="text-center text-[15px] text-ink-2 py-10 px-6">
             No shelters listed for this bed type yet.
           </p>
+        ) : shown.length === 0 ? (
+          <p className="text-center text-[15px] text-ink-2 py-10 px-6">
+            No shelter matches “{q.trim()}”.
+          </p>
+        ) : (
+          <>
+            <ListHeading>
+              Has room tonight{located && open.length > 1 ? " — closest first" : ""}
+            </ListHeading>
+            {open.length === 0 && (
+              <p className="text-[14px] text-ink-2 px-2.5 py-3">
+                Nowhere has room right now. Call a shelter — beds sometimes free up.
+              </p>
+            )}
+            {open.map((r) => (
+              <ShelterRow key={r.s.id} row={r} onPick={onPick} />
+            ))}
+            {closed.length > 0 && <ListHeading>Full or closed tonight</ListHeading>}
+            {closed.map((r) => (
+              <ShelterRow key={r.s.id} row={r} onPick={onPick} />
+            ))}
+          </>
         )}
-        {rows.map(({ s, mi }) => {
-          const lv = levelOf(s.available);
-          return (
-            <button
-              key={s.id}
-              onClick={() => onPick(s.id)}
-              className="w-full text-left flex items-center gap-3.5 px-2.5 py-3.5 rounded-card hover:bg-canvas"
-            >
-              <span
-                className={`grid place-items-center shrink-0 w-12 h-12 rounded-[13px] font-display num font-semibold text-[19px] ${
-                  lv === "full"
-                    ? "bg-full-soft text-full"
-                    : lv === "few"
-                      ? "bg-few-soft text-few"
-                      : "bg-open-soft text-open"
-                }`}
-              >
-                {s.available}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium text-[15px] truncate">{s.name}</span>
-                <span className="block text-[12.5px] text-ink-3 truncate mt-0.5">
-                  {mi != null ? `${formatMiles(mi)} · ` : ""}
-                  {s.checkin_time ? `check-in ${s.checkin_time}` : s.address}
-                </span>
-              </span>
-              <span className="text-[12px] shrink-0 text-right leading-tight">
-                {lv === "full" ? (
-                  <span className="text-ink-3 font-medium">Full</span>
-                ) : mi != null ? (
-                  <span className="text-ink-2 num">{walkMinutes(mi)} min</span>
-                ) : (
-                  <span className={`font-medium ${lv === "few" ? "text-few" : "text-open"}`}>
-                    {LEVEL_TEXT[lv]}
-                  </span>
-                )}
-              </span>
-            </button>
-          );
-        })}
       </div>
     </div>
+  );
+}
+
+function ListHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="px-2.5 pt-3 pb-1 text-[13px] font-bold uppercase tracking-wide text-ink-2">
+      {children}
+    </h2>
+  );
+}
+
+function ShelterRow({ row: { s, mi }, onPick }: { row: Row; onPick: (id: string) => void }) {
+  const lv = levelOf(s.available);
+  return (
+    <button
+      onClick={() => onPick(s.id)}
+      className="w-full text-left flex items-center gap-3.5 px-2.5 py-3 rounded-card hover:bg-canvas"
+    >
+      <span
+        className={`flex flex-col items-center justify-center shrink-0 w-[68px] h-14 rounded-xl leading-none ${
+          lv === "full"
+            ? "bg-sunk text-ink-2"
+            : lv === "few"
+              ? "bg-few-soft text-few"
+              : "bg-open-soft text-open"
+        }`}
+      >
+        {lv === "full" ? (
+          <span className="text-[15px] font-bold">{s.accepting ? "Full" : "Closed"}</span>
+        ) : (
+          <>
+            <span className="num text-[22px] font-extrabold">{s.available}</span>
+            <span className="text-[11.5px] font-semibold mt-1">
+              {s.available === 1 ? "bed free" : "beds free"}
+            </span>
+          </>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-[16px] leading-snug">{s.name}</span>
+        <span className="block text-[13.5px] text-ink-2 truncate mt-0.5">
+          {mi != null
+            ? `${formatMiles(mi)} · ${walkMinutes(mi)} min walk`
+            : s.checkin_time
+              ? `Check-in ${s.checkin_time}`
+              : s.address}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -377,21 +461,36 @@ function ShelterSheet({
   // purpose, and it is remembered so a second hold never asks again.
   const [name, setName] = useState(() => (typeof window === "undefined" ? "" : readName()));
   const ready = name.trim().length > 0;
+  const pullStart = useRef(0);
   const lv = levelOf(s.available);
   const tone =
     lv === "full" ? "text-ink-3" : lv === "few" ? "text-few" : "text-open";
 
   return (
     <div className="absolute inset-x-0 bottom-0 z-10 bg-surface rounded-t-sheet lift">
+      {/* One control, three ways out: tap the bar, tap the X, or pull it down.
+          touch-none hands the drag to us instead of the browser. */}
       <button
         onClick={onClose}
-        className="w-full pt-2.5 pb-1 grid place-items-center"
+        onPointerDown={(e) => {
+          pullStart.current = e.clientY;
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerUp={(e) => {
+          if (e.clientY - pullStart.current > 24) onClose();
+        }}
+        className="relative w-full h-11 grid place-items-center touch-none"
         aria-label="Back to the list"
       >
         <span className="w-9 h-1 rounded-full bg-line-2" />
+        <span className="absolute right-3 top-2 grid place-items-center w-8 h-8 rounded-full bg-sunk text-ink-2">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+            <path d="M1.5 1.5l9 9M10.5 1.5l-9 9" />
+          </svg>
+        </span>
       </button>
 
-      <div className="px-5 pb-5 pt-1.5">
+      <div className="px-5 pb-5">
         <div className="flex items-start gap-4">
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-[21px] font-semibold leading-tight">{s.name}</h2>
@@ -406,12 +505,12 @@ function ShelterSheet({
             <div data-testid="sheet-available" className={`font-display num text-[38px] leading-none font-semibold ${tone}`}>
               {s.available}
             </div>
-            <div className="text-[11px] text-ink-3 mt-1">of {s.total}</div>
+            <div className="text-[12px] text-ink-2 mt-1">of {s.total} beds free</div>
           </div>
         </div>
 
         <p className={`text-[13.5px] font-medium mt-3.5 ${tone}`}>
-          {LEVEL_TEXT[lv]}
+          {s.accepting ? LEVEL_TEXT[lv] : "Not taking people right now"}
           {s.checkin_time && lv !== "full" ? ` · check-in from ${s.checkin_time}` : ""}
         </p>
         {s.notes && <p className="text-[13px] text-ink-2 mt-2 leading-relaxed">{s.notes}</p>}
@@ -454,7 +553,9 @@ function ShelterSheet({
             </>
           ) : (
             <div className="rounded-xl bg-canvas px-4 py-3.5 text-[13.5px] text-ink-2 text-center">
-              No beds here right now. Call — they sometimes free up.
+              {s.accepting
+                ? "No beds here right now. Call — they sometimes free up."
+                : "This shelter is closed to new people right now."}
             </div>
           )}
           <div className="flex gap-2.5">

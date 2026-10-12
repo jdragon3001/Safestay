@@ -8,7 +8,7 @@ import {
   telHref,
   type Hold,
 } from "@/lib/safestay";
-import { LampMark } from "./Onboarding";
+import { BrandMark } from "./Onboarding";
 
 /**
  * The signature object: a paper ticket stub. A held bed should feel like
@@ -20,12 +20,15 @@ export default function HoldTicket({
   hold,
   walkMins,
   onCancel,
-  onExpired,
+  onOutcome,
+  onDismiss,
 }: {
   hold: Hold;
   walkMins: number | null;
   onCancel: () => void;
-  onExpired: () => void;
+  /** The person's own word on whether the bed was really there. */
+  onOutcome: (gotBed: boolean) => void;
+  onDismiss: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -34,18 +37,36 @@ export default function HoldTicket({
   }, []);
 
   const { expired, secs, label } = countdown(hold.expires_at, now);
-  useEffect(() => {
-    if (expired) onExpired();
-  }, [expired, onExpired]);
 
   const pct = Math.max(0, Math.min(100, (secs / (30 * 60)) * 100));
   const tight = secs < 5 * 60;
   const enoughTime = walkMins != null && secs > walkMins * 60;
 
+  // The hold used to vanish here. Now it asks, because this is the one moment
+  // everyone who held a bed can tell us whether the shelter kept its word.
+  if (expired)
+    return (
+      <main className="min-h-dvh flex flex-col justify-center px-5 py-6 max-w-md mx-auto">
+        <p className="text-[13px] font-bold uppercase tracking-wide text-ink-2">Your hold has ended</p>
+        <h1 className="text-[28px] font-extrabold leading-tight mt-2">
+          Did you get your bed at {hold.shelter_name}?
+        </h1>
+        <p className="text-[15px] text-ink-2 mt-3 leading-relaxed">
+          Your answer helps us keep shelters honest about their beds.
+        </p>
+        <div className="mt-7">
+          <Outcome onOutcome={onOutcome} />
+        </div>
+        <button className="w-full text-[14px] text-ink-2 py-4 mt-2" onClick={onDismiss}>
+          I didn&apos;t go
+        </button>
+      </main>
+    );
+
   return (
     <main className="min-h-dvh flex flex-col px-5 py-6 max-w-md mx-auto">
       <div className="flex items-center gap-2.5 mb-6">
-        <LampMark />
+        <BrandMark />
         <span className="font-display text-[17px] font-semibold tracking-tight">SafeStay</span>
       </div>
 
@@ -71,7 +92,7 @@ export default function HoldTicket({
 
           <div className="px-6 pb-7 text-center">
             <p className="text-[13px] text-ink-2">Give your name at the door</p>
-            <p className="font-display text-[46px] leading-tight font-semibold mt-2 text-lamp break-words">
+            <p className="font-display text-[46px] leading-tight font-semibold mt-2 text-brand break-words">
               {hold.guest_name}
             </p>
             <p className="text-[12.5px] text-ink-3 mt-1.5">
@@ -82,7 +103,7 @@ export default function HoldTicket({
               <div className="h-2 rounded-full bg-sunk overflow-hidden">
                 <div
                   className="h-full rounded-full transition-[width] duration-1000 ease-linear"
-                  style={{ width: `${pct}%`, background: tight ? "#b8791a" : "#3d8b59" }}
+                  style={{ width: `${pct}%`, background: tight ? "var(--color-few)" : "var(--color-open)" }}
                 />
               </div>
               <p className="num font-display text-[30px] font-semibold mt-3 leading-none">{label}</p>
@@ -107,6 +128,10 @@ export default function HoldTicket({
               Call {hold.shelter_phone}
             </a>
           )}
+          <div className="mt-4 pt-5 border-t border-line">
+            <p className="text-[14px] font-semibold mb-2.5">When you get there</p>
+            <Outcome onOutcome={onOutcome} />
+          </div>
           <button
             className="w-full text-[13.5px] text-ink-3 py-3 hover:text-full"
             onClick={() => {
@@ -118,5 +143,23 @@ export default function HoldTicket({
         </div>
       </div>
     </main>
+  );
+}
+
+function Outcome({ onOutcome }: { onOutcome: (gotBed: boolean) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      <button className="btn-primary" onClick={() => onOutcome(true)}>
+        I got my bed
+      </button>
+      <button
+        className="btn-quiet border-full/40 text-full"
+        onClick={() => {
+          if (confirm("Tell SafeStay this shelter had no bed for you?")) onOutcome(false);
+        }}
+      >
+        No bed for me
+      </button>
+    </div>
   );
 }

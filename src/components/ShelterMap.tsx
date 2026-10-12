@@ -25,11 +25,11 @@ function windowIcon(s: Shelter, selected: boolean) {
     html: `
       <div style="
         width:${size}px;height:${size}px;border-radius:11px;
-        background:${lit ? hex : "#cfc8bd"};
-        border:2px solid rgba(255,253,249,.92);
+        background:${lit ? hex : "#aab2bd"};
+        border:2px solid #fff;
         display:grid;place-items:center;
-        color:#fffdf9;font-family:var(--font-fraunces),Georgia,serif;
-        font-weight:600;font-size:${selected ? 17 : 14}px;font-variant-numeric:tabular-nums;
+        color:#fff;font-family:var(--font-archivo),system-ui,sans-serif;
+        font-weight:700;font-size:${selected ? 17 : 14}px;font-variant-numeric:tabular-nums;
         transition:all 200ms cubic-bezier(.23,1,.32,1);${glow}
       ">${lit ? s.available : ""}</div>`,
   });

@@ -12,6 +12,8 @@ export type Shelter = {
   kind: BedKind;
   total: number;
   available: number;
+  /** False when staff have switched intake off; `available` is then 0. */
+  accepting: boolean;
 };
 
 export type Hold = {
@@ -50,9 +52,9 @@ export const LEVEL_TEXT: Record<Level, string> = {
 
 /** Hex, because the Leaflet markers are drawn outside of Tailwind's reach. */
 export const LEVEL_HEX: Record<Level, string> = {
-  open: "#3d8b59",
-  few: "#b8791a",
-  full: "#a2443b",
+  open: "#0a7f3d",
+  few: "#a86400",
+  full: "#b3362b",
 };
 
 export type Coords = { lat: number; lng: number };
@@ -86,8 +88,8 @@ export function telHref(phone: string | null): string {
 }
 
 const DEVICE_KEY = "safestay.device";
-const PROFILE_KEY = "safestay.kind";
-const HOLD_KEY = "safestay.hold";
+export const PROFILE_KEY = "safestay.kind";
+export const HOLD_KEY = "safestay.hold";
 const GEO_KEY = "safestay.geo";
 const NAME_KEY = "safestay.name";
 

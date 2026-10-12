@@ -1,17 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Sans, Fraunces } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 
-const sans = Instrument_Sans({
+// One family for everything: wordmark, names, and the bed counts.
+const archivo = Archivo({
   subsets: ["latin"],
-  variable: "--font-instrument-sans",
-});
-
-// Fraunces carries the warmth: bed counts, the hold code, headings.
-const display = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
-  axes: ["SOFT", "opsz"],
+  variable: "--font-archivo",
 });
 
 export const metadata: Metadata = {
@@ -20,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f6f2ec",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -28,7 +22,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+    <html lang="en" className={archivo.variable}>
       <body>{children}</body>
     </html>
   );

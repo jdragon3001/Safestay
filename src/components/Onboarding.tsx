@@ -31,14 +31,14 @@ export default function Onboarding({ onDone }: { onDone: (kind: BedKind) => void
       <div className="flex-1 flex flex-col justify-center">
         <div className="mb-9">
           <div className="flex items-center gap-2.5 mb-7">
-            <LampMark />
+            <BrandMark />
             <span className="font-display text-[17px] font-semibold tracking-tight">SafeStay</span>
           </div>
           <h1 className="font-display text-[34px] leading-[1.1] font-semibold">
             Let&apos;s find you a bed tonight.
           </h1>
           <p className="text-ink-2 mt-3 text-[15px] leading-relaxed">
-            One question, then a map. We never ask your name and you don&apos;t make an account.
+            One question, then a map. It&apos;s free and you don&apos;t make an account.
           </p>
         </div>
 
@@ -86,13 +86,8 @@ export default function Onboarding({ onDone }: { onDone: (kind: BedKind) => void
   );
 }
 
-export function LampMark() {
-  return (
-    <span
-      aria-hidden
-      className="grid place-items-center w-8 h-8 rounded-[10px] bg-lamp-soft border border-lamp/20"
-    >
-      <span className="w-3 h-3 rounded-[3px] bg-lamp shadow-[0_0_10px_2px_rgba(180,84,26,.45)]" />
-    </span>
-  );
+export function BrandMark() {
+  // The same file the browser tab uses (src/app/icon.svg), so there is one logo.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/icon.svg" alt="" aria-hidden className="w-7 h-7 shrink-0" />;
 }

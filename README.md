@@ -37,6 +37,18 @@ the bottom of the seeker's first screen.
 `shelter1@safestay.demo` … `shelter5@safestay.demo`, password `demo1234`.
 One account per shelter, alphabetical — `shelter1` is Anchor House.
 
+## Platform admin
+
+New shelters sign up at `/admin/join` and stay hidden until the platform admin
+approves them at `/admin/platform`, which also lists "no bed" reports per
+shelter. Nobody is a platform admin by default. Create a normal account at
+`/admin/join`, then run once in the Supabase SQL editor:
+
+```sql
+insert into platform_admins
+select id from auth.users where email = 'you@example.com';
+```
+
 ## Verify it
 
 ```bash
@@ -70,6 +82,6 @@ Location needs a **secure context**: it works on `127.0.0.1`/`localhost` and on
 HTTPS, but the browser silently blocks it if you open the app over a plain-http
 LAN address like `http://172.20.10.7:3210`.
 
-Real Bloomington shelters and addresses; bed counts are sample data. No SMS,
+Made-up demo shelters pinned around Bloomington; bed counts are sample data. No SMS,
 no HMIS integration, no multi-night stays, no waitlists. Admin notification is
 in-app realtime plus a browser notification.

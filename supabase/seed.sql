@@ -1,4 +1,4 @@
--- Demo data: real Bloomington, IN shelters and addresses.
+-- Demo data: made-up shelters, addresses and phone numbers, pinned around Bloomington, IN.
 -- Bed counts are sample values chosen to show every availability state.
 
 insert into shelters (id, name, address, lat, lng, phone, checkin_time, notes) values
@@ -15,8 +15,11 @@ insert into shelters (id, name, address, lat, lng, phone, checkin_time, notes) v
    '404 Demo St, Bloomington, IN', 39.1611929, -86.5354666, '555-0104', '7:00 PM',
    'Overnight beds plus day services, meals and showers.'),
   ('55555555-5555-5555-5555-555555555555', 'Winter Overflow Shelter (demo)',
-   '505 Demo St, Bloomington, IN', 39.1569, -86.5352, '211', '8:00 PM',
-   'Seasonal overflow. Call 211 to confirm tonight''s site.');
+   '505 Demo St, Bloomington, IN', 39.1569, -86.5352, '555-0105', '8:00 PM',
+   'Seasonal overflow.');
+
+-- New shelters start hidden until the platform admin approves them; the demo ones are pre-approved.
+update shelters set approved = true;
 
 insert into bed_types (shelter_id, kind, total, occupied) values
   -- Riverside: men only, plenty free.
@@ -30,7 +33,7 @@ insert into bed_types (shelter_id, kind, total, occupied) values
   ('44444444-4444-4444-4444-444444444444', 'male',   24, 10),
   ('44444444-4444-4444-4444-444444444444', 'female', 16,  4),
   ('44444444-4444-4444-4444-444444444444', 'family',  6,  2),
-  -- Winter contingency: big overflow room.
+  -- Winter overflow: big overflow room.
   ('55555555-5555-5555-5555-555555555555', 'male',   30, 12),
   ('55555555-5555-5555-5555-555555555555', 'female', 20,  9);
 

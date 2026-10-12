@@ -43,7 +43,7 @@ async function api(path, init = {}) {
 
 const rest = (p, init) => api(`/rest/v1${p}`, init);
 
-// Real Bloomington shelters and addresses. Bed counts are sample values chosen
+// Made-up shelters, addresses and phone numbers. Bed counts are sample values chosen
 // to show every availability state. Kept in step with supabase/seed.sql.
 const SHELTERS = [
   {
@@ -82,8 +82,8 @@ const SHELTERS = [
     id: "55555555-5555-5555-5555-555555555555",
     name: "Winter Overflow Shelter (demo)",
     address: "505 Demo St, Bloomington, IN",
-    lat: 39.1569, lng: -86.5352, phone: "211", checkin_time: "8:00 PM",
-    notes: "Seasonal overflow. Call 211 to confirm tonight's site.",
+    lat: 39.1569, lng: -86.5352, phone: "555-0105", checkin_time: "8:00 PM",
+    notes: "Seasonal overflow.",
     beds: [["male", 30, 12], ["female", 20, 9]],
   },
 ];
@@ -95,7 +95,7 @@ await rest("/shelters", {
   method: "POST",
   headers: { Prefer: "resolution=merge-duplicates" },
   body: JSON.stringify(
-    SHELTERS.map(({ beds, ...s }) => ({ ...s, is_active: true })),
+    SHELTERS.map(({ beds, ...s }) => ({ ...s, is_active: true, approved: true })),
   ),
 });
 await rest("/bed_types", {

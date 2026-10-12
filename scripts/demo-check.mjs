@@ -29,12 +29,12 @@ const phone = await browser.newContext({
   locale: "en-US",
 });
 const seeker = await phone.newPage();
-await seeker.goto(BASE, { waitUntil: "networkidle" });
+await seeker.goto(`${BASE}/find`, { waitUntil: "networkidle" });
 await seeker.screenshot({ path: `${SHOTS}/1-onboarding.png` });
 
 await seeker.getByRole("button", { name: "A woman" }).click();
 await seeker.getByRole("button", { name: "Show shelters near me" }).click();
-await seeker.waitForSelector("text=places have room", { timeout: 15000 });
+await seeker.waitForSelector("text=Has room tonight", { timeout: 15000 });
 await seeker.waitForTimeout(1500);
 await seeker.screenshot({ path: `${SHOTS}/2-map.png` });
 ok("seeker reached the map with location");
@@ -52,7 +52,7 @@ ok("seeker reached the map with location");
   );
 }
 
-await seeker.getByRole("button", { name: /Anchor House/ }).first().click();
+await seeker.getByRole("button", { name: /Anchor/ }).first().click();
 await seeker.waitForTimeout(700);
 await seeker.screenshot({ path: `${SHOTS}/3-shelter.png` });
 
@@ -84,7 +84,7 @@ assert(
 await seeker.getByPlaceholder("e.g. Marcus").fill(GUEST);
 await seeker.getByRole("button", { name: /Hold a bed/ }).click();
 await seeker.waitForSelector("text=Give your name at the door", { timeout: 15000 });
-const code = (await seeker.locator("p.text-lamp").first().textContent()).trim();
+const code = (await seeker.locator("p.text-brand").first().textContent()).trim();
 assert(code === GUEST, `the ticket shows the guest name (${code})`);
 await seeker.waitForTimeout(800);
 await seeker.screenshot({ path: `${SHOTS}/4-ticket.png` });
@@ -101,11 +101,11 @@ ok("marking arrived clears the hold and fills the bed");
 // ---- the seeker's ticket is spent; a fresh device sees the lower count ----
 const fresh = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const other = await fresh.newPage();
-await other.goto(BASE, { waitUntil: "networkidle" });
+await other.goto(`${BASE}/find`, { waitUntil: "networkidle" });
 await other.getByRole("button", { name: "A woman" }).click();
 await other.getByRole("button", { name: /Skip location/ }).click();
-await other.waitForSelector("text=places have room", { timeout: 15000 });
-await other.getByRole("button", { name: /Anchor House/ }).first().click();
+await other.waitForSelector("text=Has room tonight", { timeout: 15000 });
+await other.getByRole("button", { name: /Anchor/ }).first().click();
 await other.waitForTimeout(600);
 const after = Number(await other.getByTestId("sheet-available").textContent());
 assert(after === before - 1, `public count dropped ${before} → ${after} after check-in`);
@@ -117,14 +117,14 @@ const returning = await browser.newContext({
   permissions: ["geolocation"],
 });
 const back = await returning.newPage();
-await back.goto(BASE, { waitUntil: "networkidle" });
+await back.goto(`${BASE}/find`, { waitUntil: "networkidle" });
 await back.getByRole("button", { name: "A woman" }).click();
 await back.getByRole("button", { name: "Show shelters near me" }).click();
 await back.waitForSelector("text=Closest first", { timeout: 15000 });
 await back.reload({ waitUntil: "networkidle" });
 await back.waitForSelector("text=Closest first", { timeout: 15000 });
 assert(
-  await back.getByText(/\d+ min$/).first().isVisible(),
+  await back.getByText(/\d+ min walk$/).first().isVisible(),
   "returning visitor is located again without onboarding",
 );
 
@@ -135,10 +135,10 @@ const skipper = await browser.newContext({
   permissions: ["geolocation"],
 });
 const sk = await skipper.newPage();
-await sk.goto(BASE, { waitUntil: "networkidle" });
+await sk.goto(`${BASE}/find`, { waitUntil: "networkidle" });
 await sk.getByRole("button", { name: "A woman" }).click();
 await sk.getByRole("button", { name: /Skip location/ }).click();
-await sk.waitForSelector("text=All shelters", { timeout: 15000 });
+await sk.waitForSelector("text=Has room tonight", { timeout: 15000 });
 await sk.getByRole("button", { name: "Use my location" }).click();
 await sk.waitForSelector("text=Closest first", { timeout: 15000 });
 ok("skipping location is recoverable from the list header");
@@ -155,14 +155,14 @@ await sk.waitForTimeout(1200);
   );
 }
 
-await sk.getByRole("button", { name: "Where am I?" }).click();
+await sk.getByRole("button", { name: "Show where I am" }).click();
 await sk.waitForTimeout(900);
 {
   const box = await sk.locator(".safestay-me").boundingBox();
   const vp = sk.viewportSize();
   assert(
     box && Math.abs(box.x + box.width / 2 - vp.width / 2) < 40,
-    "\"Where am I?\" recenters the map on the dot",
+    "\"Show where I am\" recenters the map on the dot",
   );
 }
 await sk.screenshot({ path: `${SHOTS}/8-located.png` });
