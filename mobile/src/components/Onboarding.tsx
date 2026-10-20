@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { setWantsLocation, type BedKind } from "@safestay/core";
-import { Brand, Button } from "./ui";
+import { Brand, Button, Text } from "./ui";
 import { c, radius } from "@/lib/theme";
 
 const CHOICES: { kind: BedKind; label: string; sub: string }[] = [
@@ -31,7 +31,7 @@ export default function Onboarding({ onDone }: { onDone: (kind: BedKind) => void
     >
       <View style={{ flex: 1, justifyContent: "center" }}>
         <Brand />
-        <Text accessibilityRole="header" style={s.h1}>Let&apos;s find you a bed tonight.</Text>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={s.h1}>Let&apos;s find you a bed tonight.</Text>
         <Text style={s.lede}>One question, then a map. It&apos;s free and you don&apos;t make an account.</Text>
 
         <Text style={s.legend}>Who is staying?</Text>

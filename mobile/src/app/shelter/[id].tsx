@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, StyleSheet, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
@@ -18,7 +18,7 @@ import {
 } from "@safestay/core";
 import { cleanError, supabase } from "@/lib/supabase";
 import { scheduleHoldReminder } from "@/lib/notify";
-import { Button, Notice } from "@/components/ui";
+import { Button, Notice, Text } from "@/components/ui";
 import { c } from "@/lib/theme";
 
 const walkTo = (lat: number, lng: number) =>
@@ -67,10 +67,11 @@ export default function ShelterSheet() {
     const row = (data as { id: string }[])[0];
     saveHoldId(row.id);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    router.back();
+    // After closing, so a first-time notification prompt lands on the ticket, not on a vanishing sheet.
     const { data: full } = await supabase.rpc("get_reservation", { p_id: row.id, p_device: device });
     const hold = (full as Hold[] | null)?.[0];
-    if (hold) await scheduleHoldReminder(hold);
-    router.back();
+    if (hold) scheduleHoldReminder(hold);
   }
 
   if (!s)
@@ -116,6 +117,7 @@ export default function ShelterSheet() {
             <>
               <Text style={st.label}>First name, so staff can find your bed</Text>
               <TextInput
+            maxFontSizeMultiplier={1.6}
                 testID="first-name"
                 value={name}
                 onChangeText={setName}

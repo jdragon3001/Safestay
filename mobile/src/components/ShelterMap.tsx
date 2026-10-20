@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import { LEVEL_HEX, levelOf, type Coords, type Shelter } from "@safestay/core";
 import { c } from "@/lib/theme";
+import { Text } from "./ui";
 
 /** Native maps: Apple Maps on iPhone, Google Maps on Android. Pins carry the free-bed count. */
 export default function ShelterMap({
@@ -64,7 +65,8 @@ export default function ShelterMap({
             accessibilityLabel={`${s.name}, ${lv === "full" ? label : `${s.available} beds free`}`}
           >
             <View style={[pin.body, { backgroundColor: lv === "full" ? c.ink3 : LEVEL_HEX[lv] }]}>
-              <Text style={pin.text}>{label}</Text>
+              {/* A map pin is a graphic; the list below carries the same number at any text size. */}
+              <Text allowFontScaling={false} style={pin.text}>{label}</Text>
             </View>
             <View style={[pin.tip, { borderTopColor: lv === "full" ? c.ink3 : LEVEL_HEX[lv] }]} />
           </Marker>

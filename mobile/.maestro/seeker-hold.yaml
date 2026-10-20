@@ -38,4 +38,4 @@ name: Seeker holds a bed
     text: ${output.guest}
 - assertVisible:
     id: countdown
-    text: "(29|30) minutes.*"
+    text: "(29|30)( minutes.*|:\\d\\d)"

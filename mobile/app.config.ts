@@ -42,11 +42,14 @@ const config: ExpoConfig = {
       },
     ],
     ["expo-notifications", { color: "#0a7f3d" }],
-    // ponytail: without a key the Android map is blank but the list still works; set it in EAS env.
     ["react-native-maps", { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_KEY }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
-  extra: process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {},
+  extra: {
+    // Google Maps throws on Android without a key, so the app shows the list alone until one is set.
+    androidMaps: Boolean(process.env.GOOGLE_MAPS_ANDROID_KEY),
+    ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
+  },
 };
 
 export default config;

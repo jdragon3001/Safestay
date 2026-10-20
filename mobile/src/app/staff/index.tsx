@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { router, Stack } from "expo-router";
 import * as Haptics from "expo-haptics";
 import * as WebBrowser from "expo-web-browser";
 import { countdown, KIND_LABEL, type BedKind } from "@safestay/core";
-import { supabase, WEB_URL } from "@/lib/supabase";
+import { serverNow, supabase, WEB_URL } from "@/lib/supabase";
 import { registerStaffPush, unregisterStaffPush } from "@/lib/notify";
-import { Button, Notice } from "@/components/ui";
+import { Button, Notice, Text } from "@/components/ui";
 import { c, radius } from "@/lib/theme";
 
 type StaffShelter = { id: string; name: string; approved: boolean; accepting: boolean };
@@ -97,7 +97,7 @@ export default function StaffDashboard() {
       }),
     [beds, holds],
   );
-  const live = holds.filter((h) => !countdown(h.expires_at).expired);
+  const live = holds.filter((h) => !countdown(h.expires_at, serverNow()).expired);
 
   async function adjust(kind: BedKind, field: "total" | "occupied", delta: number) {
     if (!shelter) return;
@@ -302,7 +302,7 @@ function StepBtn({ sign, label, onPress, enabled }: { sign: string; label: strin
 /** The name the guest gives at the door is the name here. */
 function Arrival({ res }: { res: Res }) {
   const [busy, setBusy] = useState<"arrived" | "noshow" | null>(null);
-  const { label, secs } = countdown(res.expires_at);
+  const { label, secs } = countdown(res.expires_at, serverNow());
   async function act(fn: "mark_arrived" | "mark_no_show") {
     setBusy(fn === "mark_arrived" ? "arrived" : "noshow");
     if (fn === "mark_arrived") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

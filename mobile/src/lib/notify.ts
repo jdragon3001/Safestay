@@ -3,7 +3,7 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import type { Hold } from "@safestay/core";
-import { supabase } from "./supabase";
+import { serverNow, supabase } from "./supabase";
 
 const CHANNEL = "holds";
 const REMINDER_KEY = "safestay.reminder";
@@ -39,7 +39,7 @@ async function allowed(): Promise<boolean> {
  */
 export async function scheduleHoldReminder(hold: Hold) {
   await cancelHoldReminder();
-  const seconds = Math.floor((new Date(hold.expires_at).getTime() - Date.now()) / 1000) - 600;
+  const seconds = Math.floor((new Date(hold.expires_at).getTime() - serverNow()) / 1000) - 600;
   if (seconds < 5 || !(await allowed())) return;
   const id = await Notifications.scheduleNotificationAsync({
     content: {

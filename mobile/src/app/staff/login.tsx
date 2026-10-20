@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { supabase, WEB_URL } from "@/lib/supabase";
-import { Button, Notice } from "@/components/ui";
+import { Button, Notice, Text } from "@/components/ui";
 import { c } from "@/lib/theme";
 
 /** Sign in only. Listing a new shelter happens on the website, where approval lives too. */
@@ -32,6 +32,7 @@ export default function StaffLogin() {
           <View>
             <Text style={s.label}>Email</Text>
             <TextInput
+            maxFontSizeMultiplier={1.6}
               testID="email"
               value={email}
               onChangeText={setEmail}
@@ -46,6 +47,7 @@ export default function StaffLogin() {
           <View>
             <Text style={s.label}>Password</Text>
             <TextInput
+            maxFontSizeMultiplier={1.6}
               testID="password"
               value={password}
               onChangeText={setPassword}

@@ -1,16 +1,8 @@
 import { useMemo, useState } from "react";
-import {
-  LayoutAnimation,
-  Pressable,
-  RefreshControl,
-  SectionList,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { LayoutAnimation, Platform, Pressable, RefreshControl, SectionList, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
+import Constants from "expo-constants";
 import {
   formatMiles,
   KIND_LABEL,
@@ -22,10 +14,12 @@ import {
   type Shelter,
 } from "@safestay/core";
 import ShelterMap from "./ShelterMap";
-import { BrandMark, Button, Notice } from "./ui";
+import { BrandMark, Button, Notice, Text } from "./ui";
 import { c, lift, radius } from "@/lib/theme";
 
 type Row = { s: Shelter; mi: number | null };
+
+const HAS_MAP = Platform.OS !== "android" || Boolean(Constants.expoConfig?.extra?.androidMaps);
 
 export default function FindView({
   kind,
@@ -88,17 +82,19 @@ export default function FindView({
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
       {!searching && (
-        <View style={s.mapBox}>
-          <ShelterMap
-            shelters={shelters}
-            me={me}
-            recenter={recenter}
-            onSelect={(sh) => pick(sh, me ? milesBetween(me, sh) : null)}
-          />
-          <View style={[s.mapTop, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+        <View style={HAS_MAP ? s.mapBox : { backgroundColor: c.canvas, paddingBottom: 30 }}>
+          {HAS_MAP && (
+            <ShelterMap
+              shelters={shelters}
+              me={me}
+              recenter={recenter}
+              onSelect={(sh) => pick(sh, me ? milesBetween(me, sh) : null)}
+            />
+          )}
+          <View style={[HAS_MAP ? s.mapTop : s.plainTop, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
             <View style={[s.chip, lift]}>
               <BrandMark size={22} />
-              <Text style={s.chipBrand}>SafeStay</Text>
+              <Text maxFontSizeMultiplier={1.2} style={s.chipBrand}>SafeStay</Text>
             </View>
             <Pressable
               testID="change-kind"
@@ -107,8 +103,8 @@ export default function FindView({
               onPress={onChangeKind}
               style={({ pressed }) => [s.chip, lift, pressed && { opacity: 0.7 }]}
             >
-              <Text style={s.chipKind}>{KIND_LABEL[kind]}</Text>
-              <Text style={s.chipChange}>Change</Text>
+              <Text maxFontSizeMultiplier={1.2} style={s.chipKind}>{KIND_LABEL[kind]}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={s.chipChange}>Change</Text>
             </Pressable>
           </View>
         </View>
@@ -117,6 +113,7 @@ export default function FindView({
       <View style={[s.sheet, searching && { paddingTop: insets.top + 6 }]}>
         <View style={s.searchRow}>
           <TextInput
+            maxFontSizeMultiplier={1.6}
             testID="search"
             value={q}
             onChangeText={setQ}
@@ -226,6 +223,7 @@ function ShelterRow({ row: { s, mi }, onPress }: { row: Row; onPress: () => void
 
 const s = StyleSheet.create({
   mapBox: { height: "44%", backgroundColor: c.sunk },
+  plainTop: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 12 },
   mapTop: { position: "absolute", left: 0, right: 0, top: 0, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 12 },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: c.surface },
   chipBrand: { fontSize: 15, fontWeight: "800", color: c.ink, letterSpacing: -0.3 },

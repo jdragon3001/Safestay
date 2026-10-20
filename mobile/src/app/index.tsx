@@ -18,7 +18,7 @@ import {
   type Hold,
   type Shelter,
 } from "@safestay/core";
-import { supabase } from "@/lib/supabase";
+import { serverNow, supabase } from "@/lib/supabase";
 import { locate } from "@/lib/locate";
 import { cancelHoldReminder } from "@/lib/notify";
 import Onboarding from "@/components/Onboarding";
@@ -35,7 +35,7 @@ async function fetchHold(device: string): Promise<Hold | null> {
   if (error) return null; // offline: keep the id, try again on the next focus
   const r = (data as Hold[] | null)?.[0];
   // Kept after its 30 minutes so the ticket can ask whether the bed was really there.
-  const recent = r && r.status !== "cancelled" && Date.now() - new Date(r.expires_at).getTime() < 12 * 3600e3;
+  const recent = r && r.status !== "cancelled" && serverNow() - new Date(r.expires_at).getTime() < 12 * 3600e3;
   if (!recent) {
     clearHoldId();
     cancelHoldReminder();

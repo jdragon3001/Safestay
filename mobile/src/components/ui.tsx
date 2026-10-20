@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text as RNText, View, type TextProps, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { c, radius } from "@/lib/theme";
+
+/**
+ * Grows with the phone's text size up to 1.6× — past that, names wrap one word
+ * per line and the map chips spill off screen. Use this instead of RN's Text.
+ */
+export function Text(props: TextProps) {
+  return <RNText maxFontSizeMultiplier={1.6} {...props} />;
+}
 
 type ButtonProps = {
   title: string;

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Alert, Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { countdown, directionsHref, KIND_LABEL, telHref, type Hold } from "@safestay/core";
-import { Brand, Button } from "./ui";
+import { Brand, Button, Text } from "./ui";
+import { serverNow } from "@/lib/supabase";
 import { c, lift, radius } from "@/lib/theme";
 
 /** Apple Maps on iPhone is the one the person already knows; Google everywhere else. */
@@ -27,9 +28,9 @@ export default function HoldTicket({
   onDismiss: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNow(serverNow()), 1000);
     return () => clearInterval(t);
   }, []);
 
