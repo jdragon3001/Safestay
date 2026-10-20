@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The phone app lints itself with eslint-config-expo.
+    "mobile/**",
   ]),
 ]);
 
