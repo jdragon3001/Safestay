@@ -104,18 +104,20 @@ export default function Seeker() {
     setShelters(((data as Shelter[]) ?? []).map((row) => ({ ...row, accepting: row.accepting ?? true })));
   }, []);
 
-  // ---- live counts: someone else taking the last bed must show up here ----
+  // ---- fresh counts: someone else taking the last bed must show up here ----
+  // Not Realtime: RLS gives anon no SELECT on reservations or bed_types, so
+  // postgres_changes never delivers a single event to a seeker. Refetch on a
+  // timer and whenever the tab comes back; reserve_bed refuses a stale hold anyway.
   useEffect(() => {
     if (!kind) return;
     const refresh = () => loadShelters(kind);
-    const ch = supabase
-      .channel("beds")
-      .on("postgres_changes", { event: "*", schema: "public", table: "reservations" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "bed_types" }, refresh)
-      .subscribe();
+    const onVisible = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    const t = setInterval(refresh, 30_000);
     void refresh();
     return () => {
-      supabase.removeChannel(ch);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(t);
     };
   }, [kind, loadShelters]);
 
