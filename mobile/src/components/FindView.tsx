@@ -1,0 +1,252 @@
+import { useMemo, useState } from "react";
+import {
+  LayoutAnimation,
+  Pressable,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import {
+  formatMiles,
+  KIND_LABEL,
+  levelOf,
+  milesBetween,
+  walkMinutes,
+  type BedKind,
+  type Coords,
+  type Shelter,
+} from "@safestay/core";
+import ShelterMap from "./ShelterMap";
+import { BrandMark, Button, Notice } from "./ui";
+import { c, lift, radius } from "@/lib/theme";
+
+type Row = { s: Shelter; mi: number | null };
+
+export default function FindView({
+  kind,
+  shelters,
+  me,
+  locating,
+  refreshing,
+  notice,
+  onChangeKind,
+  onLocate,
+  onRefresh,
+  onDismissNotice,
+}: {
+  kind: BedKind;
+  shelters: Shelter[];
+  me: Coords | null;
+  locating: boolean;
+  refreshing: boolean;
+  notice: string | null;
+  onChangeKind: () => void;
+  onLocate: () => void;
+  onRefresh: () => void;
+  onDismissNotice: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [q, setQ] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [recenter, setRecenter] = useState(0);
+
+  const rows = useMemo(() => {
+    const withDist: Row[] = shelters.map((s) => ({ s, mi: me ? milesBetween(me, s) : null }));
+    // Somewhere you can actually sleep outranks somewhere merely close.
+    withDist.sort((a, b) => {
+      const av = (x: Row) => (x.s.available > 0 ? 0 : 1);
+      if (av(a) !== av(b)) return av(a) - av(b);
+      if (a.mi != null && b.mi != null) return a.mi - b.mi;
+      return b.s.available - a.s.available;
+    });
+    return withDist;
+  }, [shelters, me]);
+
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? rows.filter(({ s }) => `${s.name} ${s.address}`.toLowerCase().includes(needle)) : rows;
+  const open = shown.filter((r) => r.s.available > 0);
+  const closed = shown.filter((r) => r.s.available <= 0);
+  const sections = [
+    { title: `Has room tonight${me && open.length > 1 ? " — closest first" : ""}`, data: open, empty: open.length === 0 },
+    ...(closed.length ? [{ title: "Full or closed tonight", data: closed, empty: false }] : []),
+  ];
+
+  const pick = (s: Shelter, mi: number | null) =>
+    router.push({ pathname: "/shelter/[id]", params: { id: s.id, kind: s.kind, mi: mi == null ? "" : String(mi) } });
+
+  function setSearch(on: boolean) {
+    // The keyboard covers half the screen, so searching gives the list the whole of it.
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSearching(on);
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.surface }}>
+      {!searching && (
+        <View style={s.mapBox}>
+          <ShelterMap
+            shelters={shelters}
+            me={me}
+            recenter={recenter}
+            onSelect={(sh) => pick(sh, me ? milesBetween(me, sh) : null)}
+          />
+          <View style={[s.mapTop, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+            <View style={[s.chip, lift]}>
+              <BrandMark size={22} />
+              <Text style={s.chipBrand}>SafeStay</Text>
+            </View>
+            <Pressable
+              testID="change-kind"
+              accessibilityRole="button"
+              accessibilityLabel={`${KIND_LABEL[kind]}. Change`}
+              onPress={onChangeKind}
+              style={({ pressed }) => [s.chip, lift, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={s.chipKind}>{KIND_LABEL[kind]}</Text>
+              <Text style={s.chipChange}>Change</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      <View style={[s.sheet, searching && { paddingTop: insets.top + 6 }]}>
+        <View style={s.searchRow}>
+          <TextInput
+            testID="search"
+            value={q}
+            onChangeText={setQ}
+            onFocus={() => setSearch(true)}
+            placeholder="Search by shelter name or street"
+            placeholderTextColor={c.ink3}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            autoCorrect={false}
+            style={s.search}
+            accessibilityLabel="Search shelters"
+          />
+          {searching && (
+            <Button
+              kind="link"
+              title="Map"
+              onPress={() => {
+                setQ("");
+                setSearch(false);
+              }}
+            />
+          )}
+        </View>
+        {!searching && (
+          <View style={s.tools}>
+            <Button
+              kind="link"
+              disabled={locating}
+              title={locating ? "Finding you…" : me ? "Show where I am" : "Use my location"}
+              onPress={() => (me ? setRecenter((n) => n + 1) : onLocate())}
+            />
+          </View>
+        )}
+        {notice && (
+          <Pressable onPress={onDismissNotice} style={{ marginHorizontal: 16, marginBottom: 6 }} accessibilityHint="Dismiss">
+            <Notice tone="open">{notice}  <Text style={{ color: c.ink2, textDecorationLine: "underline" }}>Close</Text></Notice>
+          </Pressable>
+        )}
+
+        <SectionList
+          sections={rows.length && shown.length ? sections : []}
+          keyExtractor={(r) => r.s.id}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          stickySectionHeadersEnabled={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.ink3} />}
+          contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: insets.bottom + 20 }}
+          renderSectionHeader={({ section }) => (
+            <>
+              <Text accessibilityRole="header" style={s.heading}>{section.title}</Text>
+              {section.empty && (
+                <Text style={s.emptyLine}>Nowhere has room right now. Call a shelter — beds sometimes free up.</Text>
+              )}
+            </>
+          )}
+          renderItem={({ item }) => <ShelterRow row={item} onPress={() => pick(item.s, item.mi)} />}
+          ListEmptyComponent={
+            <Text style={s.empty}>
+              {refreshing
+                ? " "
+                : rows.length === 0
+                  ? "No shelters listed for this bed type yet."
+                  : `No shelter matches “${q.trim()}”.`}
+            </Text>
+          }
+          ListFooterComponent={
+            <View style={{ alignItems: "center", marginTop: 18 }}>
+              <Button kind="link" title="Shelter staff sign in" onPress={() => router.push("/staff")} />
+            </View>
+          }
+        />
+      </View>
+    </View>
+  );
+}
+
+function ShelterRow({ row: { s, mi }, onPress }: { row: Row; onPress: () => void }) {
+  const lv = levelOf(s.available);
+  const box = lv === "full" ? { bg: c.sunk, fg: c.ink2 } : lv === "few" ? { bg: c.fewSoft, fg: c.few } : { bg: c.openSoft, fg: c.open };
+  const sub = mi != null ? `${formatMiles(mi)} · ${walkMinutes(mi)} min walk` : s.checkin_time ? `Check-in ${s.checkin_time}` : s.address;
+  return (
+    <Pressable
+      testID={`shelter-${s.name}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${s.name}. ${lv === "full" ? (s.accepting ? "Full" : "Closed") : `${s.available} beds free`}. ${sub}`}
+      onPress={onPress}
+      style={({ pressed }) => [s_row.row, pressed && { backgroundColor: c.canvas }]}
+    >
+      <View style={[s_row.count, { backgroundColor: box.bg }]}>
+        {lv === "full" ? (
+          <Text style={[s_row.fullText, { color: box.fg }]}>{s.accepting ? "Full" : "Closed"}</Text>
+        ) : (
+          <>
+            <Text maxFontSizeMultiplier={1.3} style={[s_row.num, { color: box.fg }]}>{s.available}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={[s_row.unit, { color: box.fg }]}>{s.available === 1 ? "bed free" : "beds free"}</Text>
+          </>
+        )}
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={s_row.name}>{s.name}</Text>
+        <Text style={s_row.sub} numberOfLines={1}>{sub}</Text>
+      </View>
+      <Text style={s_row.chev}>›</Text>
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  mapBox: { height: "44%", backgroundColor: c.sunk },
+  mapTop: { position: "absolute", left: 0, right: 0, top: 0, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 12 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: c.surface },
+  chipBrand: { fontSize: 15, fontWeight: "800", color: c.ink, letterSpacing: -0.3 },
+  chipKind: { fontSize: 14, fontWeight: "600", color: c.ink },
+  chipChange: { fontSize: 14, fontWeight: "600", color: c.brand, textDecorationLine: "underline" },
+  sheet: { flex: 1, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, marginTop: -radius.sheet, paddingTop: 14 },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 16 },
+  search: { flex: 1, height: 48, paddingHorizontal: 16, borderRadius: 12, backgroundColor: c.sunk, borderWidth: 1, borderColor: c.line, fontSize: 16, color: c.ink },
+  tools: { flexDirection: "row", paddingHorizontal: 8 },
+  heading: { paddingHorizontal: 10, paddingTop: 12, paddingBottom: 4, fontSize: 13, fontWeight: "700", color: c.ink2, textTransform: "uppercase", letterSpacing: 0.5 },
+  emptyLine: { fontSize: 14.5, lineHeight: 20, color: c.ink2, paddingHorizontal: 10, paddingVertical: 10 },
+  empty: { textAlign: "center", fontSize: 15, color: c.ink2, paddingVertical: 40, paddingHorizontal: 24 },
+});
+
+const s_row = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 10, paddingVertical: 11, borderRadius: radius.card },
+  count: { width: 70, height: 58, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  num: { fontSize: 23, fontWeight: "800", fontVariant: ["tabular-nums"], lineHeight: 26 },
+  unit: { fontSize: 11.5, fontWeight: "600", marginTop: 1 },
+  fullText: { fontSize: 15, fontWeight: "700" },
+  name: { fontSize: 16.5, fontWeight: "600", color: c.ink, lineHeight: 21 },
+  sub: { fontSize: 14, color: c.ink2, marginTop: 2 },
+  chev: { fontSize: 24, color: c.ink3, marginLeft: 4 },
+});

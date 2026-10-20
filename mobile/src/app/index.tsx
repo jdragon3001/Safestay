@@ -1,0 +1,180 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import {
+  clearHoldId,
+  clearKind,
+  deviceId,
+  milesBetween,
+  readHoldId,
+  readKind,
+  saveKind,
+  setWantsLocation,
+  walkMinutes,
+  wantsLocation,
+  type BedKind,
+  type Coords,
+  type Hold,
+  type Shelter,
+} from "@safestay/core";
+import { supabase } from "@/lib/supabase";
+import { locate } from "@/lib/locate";
+import { cancelHoldReminder } from "@/lib/notify";
+import Onboarding from "@/components/Onboarding";
+import FindView from "@/components/FindView";
+import HoldTicket from "@/components/HoldTicket";
+
+SplashScreen.preventAutoHideAsync();
+
+/** A day-old hold, or one the person released, is not worth showing again. */
+async function fetchHold(device: string): Promise<Hold | null> {
+  const id = readHoldId();
+  if (!id) return null;
+  const { data, error } = await supabase.rpc("get_reservation", { p_id: id, p_device: device });
+  if (error) return null; // offline: keep the id, try again on the next focus
+  const r = (data as Hold[] | null)?.[0];
+  // Kept after its 30 minutes so the ticket can ask whether the bed was really there.
+  const recent = r && r.status !== "cancelled" && Date.now() - new Date(r.expires_at).getTime() < 12 * 3600e3;
+  if (!recent) {
+    clearHoldId();
+    cancelHoldReminder();
+    return null;
+  }
+  return r;
+}
+
+export default function Seeker() {
+  const device = useRef("");
+  const [ready, setReady] = useState(false);
+  const [kind, setKind] = useState<BedKind | null>(null);
+  const [hold, setHold] = useState<Hold | null>(null);
+  const [me, setMe] = useState<Coords | null>(null);
+  const [shelters, setShelters] = useState<Shelter[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadShelters = useCallback(async (k: BedKind) => {
+    const { data } = await supabase.from("public_shelters").select("*").eq("kind", k);
+    if (data) setShelters((data as Shelter[]).map((row) => ({ ...row, accepting: row.accepting ?? true })));
+  }, []);
+
+  // Boot, and every return to this screen (e.g. after holding a bed in the sheet).
+  useFocusEffect(
+    useCallback(() => {
+      device.current = deviceId();
+      let cancelled = false;
+      fetchHold(device.current).then((h) => {
+        if (cancelled) return;
+        setKind(readKind());
+        setHold(h);
+        setReady(true);
+        SplashScreen.hideAsync();
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
+
+  // Counts change while the app sits in a pocket; Realtime does not reach anon
+  // seekers through RLS, so refetch whenever the app comes back to the front.
+  useEffect(() => {
+    if (!kind || hold) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch; state is set after the await
+    loadShelters(kind);
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") loadShelters(kind);
+    });
+    const t = setInterval(() => loadShelters(kind), 30_000);
+    return () => {
+      sub.remove();
+      clearInterval(t);
+    };
+  }, [kind, hold, loadShelters]);
+
+  useEffect(() => {
+    if (!ready || !kind || me || !wantsLocation()) return;
+    let cancelled = false;
+    locate().then((p) => !cancelled && p && setMe(p));
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, kind, me]);
+
+  async function release() {
+    if (!hold) return;
+    await supabase.rpc("cancel_reservation", { p_id: hold.id, p_device: device.current });
+    dropHold();
+  }
+
+  function dropHold() {
+    clearHoldId();
+    cancelHoldReminder();
+    setHold(null);
+  }
+
+  async function reportOutcome(gotBed: boolean) {
+    if (!hold) return;
+    await supabase.rpc("report_outcome", { p_id: hold.id, p_device: device.current, p_got_bed: gotBed });
+    dropHold();
+    setNotice(
+      gotBed
+        ? "Glad you made it. Thank you for telling us."
+        : "We're sorry. We've reported that shelter. Here are other places with room.",
+    );
+  }
+
+  if (!ready) return <View style={{ flex: 1, backgroundColor: "#fff" }} />;
+
+  if (hold)
+    return (
+      <HoldTicket
+        hold={hold}
+        walkMins={me ? walkMinutes(milesBetween(me, hold)) : null}
+        onCancel={release}
+        onOutcome={reportOutcome}
+        onDismiss={dropHold}
+      />
+    );
+
+  if (!kind)
+    return (
+      <Onboarding
+        onDone={(k) => {
+          saveKind(k);
+          setKind(k);
+        }}
+      />
+    );
+
+  return (
+    <FindView
+      kind={kind}
+      shelters={shelters}
+      me={me}
+      locating={locating}
+      refreshing={refreshing}
+      notice={notice}
+      onDismissNotice={() => setNotice(null)}
+      onChangeKind={() => {
+        clearKind();
+        setKind(null);
+        setShelters([]);
+      }}
+      onRefresh={async () => {
+        setRefreshing(true);
+        await loadShelters(kind);
+        setRefreshing(false);
+      }}
+      onLocate={async () => {
+        setWantsLocation(true);
+        setLocating(true);
+        const p = await locate();
+        if (p) setMe(p);
+        setLocating(false);
+      }}
+    />
+  );
+}

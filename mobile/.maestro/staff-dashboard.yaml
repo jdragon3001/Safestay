@@ -1,0 +1,47 @@
+# Staff sign in, see the hold the seeker flow just made, and check the guest in.
+appId: org.binaryheart.safestay
+name: Staff check a guest in
+---
+- runFlow: seeker-hold.yaml
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Shelter staff sign in"
+    timeout: 60000
+- tapOn: "Shelter staff sign in"
+- extendedWaitUntil:
+    visible:
+      id: email
+    timeout: 15000
+- tapOn:
+    id: email
+- inputText: "shelter1@safestay.demo"
+- tapOn:
+    id: password
+- inputText: "demo1234"
+- tapOn:
+    id: sign-in
+# iOS offers to save the password; that is the system's, not ours.
+- tapOn:
+    text: "Not Now"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: arrived-${output.guest}
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: arrived-${output.guest}
+- extendedWaitUntil:
+    notVisible:
+      id: arrival-${output.guest}
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: sign-out
+- tapOn:
+    id: sign-out
+- extendedWaitUntil:
+    visible:
+      id: sign-in
+    timeout: 10000
