@@ -47,6 +47,7 @@ export default function StaffDashboard() {
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let appSub: { remove: () => void } | null = null;
+    let poll: ReturnType<typeof setInterval> | null = null;
     (async () => {
       const { data: session } = await supabase.auth.getSession();
       if (!session.session) return router.replace("/staff/login");
@@ -79,12 +80,15 @@ export default function StaffDashboard() {
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "bed_types", filter: `shelter_id=eq.${s.id}` }, () => load(s.id))
         .subscribe();
-      // The socket may have dropped while the phone slept.
+      // The socket may have dropped while the phone slept, and right after a
+      // database restart Realtime drops the first event — so also refetch.
       appSub = AppState.addEventListener("change", (st) => st === "active" && load(s.id));
+      poll = setInterval(() => load(s.id), 30_000);
     })();
     return () => {
       if (channel) supabase.removeChannel(channel);
       appSub?.remove();
+      if (poll) clearInterval(poll);
     };
   }, [load]);
 
@@ -118,7 +122,7 @@ export default function StaffDashboard() {
   }
 
   async function signOut() {
-    await unregisterStaffPush();
+    if (!(await unregisterStaffPush())) return Alert.alert("No connection", "SafeStay couldn't be reached. Check your signal and try again.");
     await supabase.auth.signOut();
     router.replace("/staff/login");
   }
@@ -130,10 +134,10 @@ export default function StaffDashboard() {
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Delete account",
+          text: "Delete my account",
           style: "destructive",
           onPress: async () => {
-            await unregisterStaffPush();
+            if (!(await unregisterStaffPush())) return Alert.alert("No connection", "SafeStay couldn't be reached. Check your signal and try again.");
             const { error } = await supabase.rpc("delete_my_account");
             if (error) return Alert.alert("Could not delete your account", error.message);
             await supabase.auth.signOut();
@@ -147,7 +151,7 @@ export default function StaffDashboard() {
   const account = (
     <View style={s.account}>
       <Button kind="quiet" title="Sign out" onPress={signOut} testID="sign-out" />
-      <Button kind="link" title="Delete account" onPress={deleteAccount} style={{ marginTop: 6 }} />
+      <Button kind="dangerLink" title="Delete account" onPress={deleteAccount} style={{ marginTop: 6 }} />
     </View>
   );
 

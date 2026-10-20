@@ -25,8 +25,10 @@ export const supabase = createClient(
 
 // A phone app is paused in the background; refreshing a token then just fails.
 AppState.addEventListener("change", (state) => {
-  if (state === "active") supabase.auth.startAutoRefresh();
-  else supabase.auth.stopAutoRefresh();
+  if (state === "active") {
+    supabase.auth.startAutoRefresh();
+    syncClock();
+  } else supabase.auth.stopAutoRefresh();
 });
 
 /** Postgres raises "That bed was just taken." — strip any "ERROR: " style prefix. */

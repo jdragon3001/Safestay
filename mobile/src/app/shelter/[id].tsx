@@ -64,7 +64,11 @@ export default function ShelterSheet() {
       load();
       return;
     }
-    const row = (data as { id: string }[])[0];
+    const row = (data as { id: string }[] | null)?.[0];
+    if (!row) {
+      setBusy(false);
+      return setError("Something went wrong. Please try again.");
+    }
     saveHoldId(row.id);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     router.back();

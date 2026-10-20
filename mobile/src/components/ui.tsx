@@ -14,7 +14,7 @@ export function Text(props: TextProps) {
 type ButtonProps = {
   title: string;
   onPress: () => void;
-  kind?: "primary" | "quiet" | "danger" | "link";
+  kind?: "primary" | "quiet" | "danger" | "link" | "dangerLink";
   disabled?: boolean;
   busy?: boolean;
   style?: ViewStyle;
@@ -36,9 +36,9 @@ export function Button({ title, onPress, kind = "primary", disabled, busy, style
         kind === "primary" && { backgroundColor: off ? c.ink3 : pressed ? c.brandPressed : c.brand, opacity: off ? 0.6 : 1 },
         kind === "quiet" && [s.quiet, pressed && { backgroundColor: c.sunk }],
         kind === "danger" && [s.quiet, { borderColor: "rgba(179,54,43,0.4)" }, pressed && { backgroundColor: c.fullSoft }],
-        kind === "link" && s.link,
-        pressed && kind !== "link" && { transform: [{ scale: 0.975 }] },
-        pressed && kind === "link" && { opacity: 0.55 },
+        (kind === "link" || kind === "dangerLink") && s.link,
+        pressed && kind !== "link" && kind !== "dangerLink" && { transform: [{ scale: 0.975 }] },
+        pressed && (kind === "link" || kind === "dangerLink") && { opacity: 0.55 },
         style,
       ]}
     >
@@ -53,6 +53,7 @@ export function Button({ title, onPress, kind = "primary", disabled, busy, style
             kind === "danger" && { color: c.full },
             kind === "link" && { color: c.brand, fontWeight: "600", fontSize: 14.5 },
             kind === "link" && off && { color: c.ink3 },
+            kind === "dangerLink" && { color: c.full, fontWeight: "600", fontSize: 14.5 },
           ]}
         >
           {title}

@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import type { Hold } from "@safestay/core";
+import { readHoldId, type Hold } from "@safestay/core";
 import { serverNow, supabase } from "./supabase";
 
 const CHANNEL = "holds";
@@ -41,6 +41,8 @@ export async function scheduleHoldReminder(hold: Hold) {
   await cancelHoldReminder();
   const seconds = Math.floor((new Date(hold.expires_at).getTime() - serverNow()) / 1000) - 600;
   if (seconds < 5 || !(await allowed())) return;
+  // The permission prompt can sit open while the person releases the hold.
+  if (readHoldId() !== hold.id) return;
   const id = await Notifications.scheduleNotificationAsync({
     content: {
       title: "10 minutes left on your bed",
@@ -77,10 +79,15 @@ export async function registerStaffPush() {
   }
 }
 
-/** Before sign-out, so a shared phone stops showing guests' names. */
-export async function unregisterStaffPush() {
+/**
+ * Before sign-out, so a shared phone stops showing guests' names. False when the
+ * server could not be told — signing out anyway would leave the pushes running.
+ */
+export async function unregisterStaffPush(): Promise<boolean> {
   const token = localStorage.getItem(PUSH_KEY);
-  if (!token) return;
-  await supabase.rpc("unregister_push_token", { p_token: token });
+  if (!token) return true;
+  const { error } = await supabase.rpc("unregister_push_token", { p_token: token });
+  if (error) return false;
   localStorage.removeItem(PUSH_KEY);
+  return true;
 }

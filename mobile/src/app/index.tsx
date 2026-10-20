@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, View } from "react-native";
+import { Alert, AppState, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import {
@@ -41,6 +41,8 @@ async function fetchHold(device: string): Promise<Hold | null> {
     cancelHoldReminder();
     return null;
   }
+  // Staff checked them in or marked a no-show: the ticket asks how it went, no reminder.
+  if (r.status !== "held") cancelHoldReminder();
   return r;
 }
 
@@ -60,20 +62,25 @@ export default function Seeker() {
     if (data) setShelters((data as Shelter[]).map((row) => ({ ...row, accepting: row.accepting ?? true })));
   }, []);
 
-  // Boot, and every return to this screen (e.g. after holding a bed in the sheet).
+  // Boot, every return to this screen (e.g. after holding a bed in the sheet), and
+  // every return to the app — staff may have checked them in or marked a no-show.
   useFocusEffect(
     useCallback(() => {
       device.current = deviceId();
       let cancelled = false;
-      fetchHold(device.current).then((h) => {
-        if (cancelled) return;
-        setKind(readKind());
-        setHold(h);
-        setReady(true);
-        SplashScreen.hideAsync();
-      });
+      const refresh = () =>
+        fetchHold(device.current).then((h) => {
+          if (cancelled) return;
+          setKind(readKind());
+          setHold(h);
+          setReady(true);
+          SplashScreen.hideAsync();
+        });
+      refresh();
+      const sub = AppState.addEventListener("change", (st) => st === "active" && refresh());
       return () => {
         cancelled = true;
+        sub.remove();
       };
     }, []),
   );
@@ -105,7 +112,9 @@ export default function Seeker() {
 
   async function release() {
     if (!hold) return;
-    await supabase.rpc("cancel_reservation", { p_id: hold.id, p_device: device.current });
+    const { error } = await supabase.rpc("cancel_reservation", { p_id: hold.id, p_device: device.current });
+    // Dropping the ticket locally would leave the bed blocked for everyone else.
+    if (error) return Alert.alert("No connection", "SafeStay couldn't be reached. Check your signal and try again.");
     dropHold();
   }
 
@@ -117,7 +126,8 @@ export default function Seeker() {
 
   async function reportOutcome(gotBed: boolean) {
     if (!hold) return;
-    await supabase.rpc("report_outcome", { p_id: hold.id, p_device: device.current, p_got_bed: gotBed });
+    const { error } = await supabase.rpc("report_outcome", { p_id: hold.id, p_device: device.current, p_got_bed: gotBed });
+    if (error) return Alert.alert("No connection", "SafeStay couldn't be reached. Check your signal and try again.");
     dropHold();
     setNotice(
       gotBed
