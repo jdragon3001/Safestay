@@ -107,8 +107,11 @@ The Android emulator reaches your computer at `10.0.2.2`; the app rewrites
 ```bash
 psql "postgresql://postgres:postgres@127.0.0.1:55422/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/push_on_hold.sql
 cd mobile && npx tsc --noEmit && npx expo lint
-maestro test .maestro/seeker-hold.yaml        # app installed + Metro running
-maestro test .maestro/staff-dashboard.yaml
+# app installed + Metro running; reset the local db first so old holds don't collide
+maestro test .maestro/staff-dashboard.yaml    # seeker holds a bed, staff check them in
+maestro test .maestro/seeker-extras.yaml      # release, report, search, change bed type
+maestro test -e ANON=<local anon key> .maestro/seeker-no-show.yaml
+psql <local db> -f .maestro/setup-disposable-staff.sql && maestro test .maestro/staff-extras.yaml
 ```
 
 **Before the first store build** (owner's accounts — not in the repo):
