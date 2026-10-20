@@ -36,7 +36,9 @@ export default function HoldTicket({
     return () => clearInterval(t);
   }, []);
 
-  const { expired, secs, label } = countdown(hold.expires_at, now);
+  const { expired: timeUp, secs, label } = countdown(hold.expires_at, now);
+  // Checked in or marked a no-show by staff: the clock no longer means anything.
+  const expired = timeUp || hold.status !== "held";
 
   const pct = Math.max(0, Math.min(100, (secs / (30 * 60)) * 100));
   const tight = secs < 5 * 60;
