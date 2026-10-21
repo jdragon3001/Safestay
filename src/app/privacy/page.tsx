@@ -14,7 +14,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "If you are looking for a bed",
     body: [
       "You never make an account. We do not ask for your phone number, email, or last name.",
-      "When you hold a bed we keep the first name you give, the type of bed, the shelter, and when the hold started and ended. The shelter's staff see that first name so they can find your bed at the door.",
+      "When you hold a bed we keep the first name you give, the type of bed, the shelter, and when the hold started and ended. The shelter's staff see that first name so they can find your bed at the door — including in a notification on their phone, which is delivered through Expo and Apple or Google.",
       "Your phone or browser keeps a random ID so it can find your hold again. It is not linked to who you are.",
       "If you let SafeStay use your location, it is used on your phone to sort shelters by distance. It is never sent to us or to shelters.",
       "If you tell us whether you got your bed, that answer is kept with the hold so we can see which shelters keep their word.",

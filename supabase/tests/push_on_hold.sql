@@ -55,6 +55,22 @@ begin
   exception when sqlstate '28P01' then null;
   end;
   assert exists (select 1 from auth.users where id = a_staff), 'a wrong password still deleted the account';
+  -- A platform admin is refused even with the right password.
+  insert into platform_admins values (a_staff);
+  begin
+    perform delete_my_account('test-pass-1');
+    raise exception 'a platform admin deleted their own login';
+  exception when sqlstate '42501' then null;
+  end;
+  delete from platform_admins where user_id = a_staff;
+  -- B never set a password: refused as wrong, not an "invalid salt" crash.
+  perform set_config('request.jwt.claims', json_build_object('sub', b_staff, 'role', 'authenticated')::text, true);
+  begin
+    perform delete_my_account('anything');
+    raise exception 'a login with no password was deleted';
+  exception when sqlstate '28P01' then null;
+  end;
+  perform set_config('request.jwt.claims', json_build_object('sub', a_staff, 'role', 'authenticated')::text, true);
   perform delete_my_account('test-pass-1');
   assert not exists (select 1 from auth.users where id = a_staff), 'auth user was not deleted';
   assert not exists (select 1 from public_shelters where id = a_shelter), 'orphaned shelter A is still on the public map';

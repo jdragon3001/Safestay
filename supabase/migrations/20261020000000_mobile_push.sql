@@ -1,6 +1,5 @@
--- The phone app. Two things the website never needed:
---   1. staff get a push notification the moment a bed is held at their shelter,
---   2. staff can delete their own login from inside the app (App Store 5.1.1(v)).
+-- The phone app: staff get a push notification the moment a bed is held at
+-- their shelter. (Deleting a login from the app is 20261021000000.)
 -- Safe to run twice.
 
 create extension if not exists pg_net with schema extensions;
@@ -78,24 +77,3 @@ drop trigger if exists reservations_notify_staff on reservations;
 create trigger reservations_notify_staff
   after insert on reservations
   for each row execute function notify_staff_of_hold();
-
--- A login deleted from the app takes its shelter off the map when nobody else
--- can manage it — an unmanaged listing would keep promising beds.
-create or replace function delete_my_account()
-returns void language plpgsql security definer set search_path = public as $$
-declare
-  v_uid uuid := auth.uid();
-begin
-  if v_uid is null then
-    raise exception 'Sign in first.' using errcode = '42501';
-  end if;
-  update shelters s set is_active = false
-   where s.id in (select shelter_id from shelter_admins where user_id = v_uid)
-     and not exists (
-       select 1 from shelter_admins o where o.shelter_id = s.id and o.user_id <> v_uid
-     );
-  delete from auth.users where id = v_uid;
-end $$;
-
-revoke execute on function delete_my_account from public, anon;
-grant execute on function delete_my_account to authenticated;
