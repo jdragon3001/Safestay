@@ -6,8 +6,7 @@ name: Seeker releases, reports, searches
 - tapOn: "I'm not going — release this bed"
 - tapOn: "Release bed"
 - extendedWaitUntil:
-    visible:
-      id: search
+    visible: "Search shelters"
     timeout: 15000
 # Hold again; the device's earlier hold is released so this is allowed.
 - tapOn:
@@ -27,8 +26,7 @@ name: Seeker releases, reports, searches
 - extendedWaitUntil:
     visible: "Glad you made it.*"
     timeout: 10000
-- tapOn:
-    id: search
+- tapOn: "Search shelters"
 - inputText: "Maple"
 - assertVisible:
     id: "shelter-Maple Street Shelter \\(demo\\)"

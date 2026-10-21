@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { LayoutAnimation, Platform, Pressable, RefreshControl, SectionList, StyleSheet, TextInput, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { Keyboard, LayoutAnimation, Platform, Pressable, RefreshControl, SectionList, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import BottomSheet, { BottomSheetSectionList, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import Constants from "expo-constants";
@@ -20,6 +21,10 @@ import { c, lift, radius } from "@/lib/theme";
 type Row = { s: Shelter; mi: number | null };
 
 const HAS_MAP = Platform.OS !== "android" || Boolean(Constants.expoConfig?.extra?.androidMaps);
+// Peek (mostly map) · half · full list.
+const SNAPS = ["22%", "50%", "100%"];
+// Inside the sheet the input must be the sheet's own, or the keyboard covers it.
+const SearchInput = HAS_MAP ? BottomSheetTextInput : TextInput;
 
 export default function FindView({
   kind,
@@ -48,6 +53,9 @@ export default function FindView({
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
   const [recenter, setRecenter] = useState(0);
+  const sheet = useRef<BottomSheet>(null);
+  // Map framing keeps pins above the resting (half) sheet.
+  const sheetTop = useWindowDimensions().height * 0.5;
 
   const rows = useMemo(() => {
     const withDist: Row[] = shelters.map((s) => ({ s, mi: me ? milesBetween(me, s) : null }));
@@ -74,118 +82,162 @@ export default function FindView({
     router.push({ pathname: "/shelter/[id]", params: { id: s.id, kind: s.kind, mi: mi == null ? "" : String(mi) } });
 
   function setSearch(on: boolean) {
-    // The keyboard covers half the screen, so searching gives the list the whole of it.
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (HAS_MAP) {
+      // The keyboard covers half the screen, so searching lifts the sheet all the way up.
+      if (on) sheet.current?.snapToIndex(2);
+      else {
+        Keyboard.dismiss();
+        sheet.current?.snapToIndex(1);
+      }
+    } else LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setSearching(on);
   }
 
-  return (
-    <View style={{ flex: 1, backgroundColor: c.surface }}>
+  const chips = (
+    <View style={[HAS_MAP ? s.mapTop : s.plainTop, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+      <View style={[s.chip, lift]}>
+        <BrandMark size={22} />
+        <Text maxFontSizeMultiplier={1.2} style={s.chipBrand}>SafeStay</Text>
+      </View>
+      <Pressable
+        testID="change-kind"
+        accessibilityRole="button"
+        accessibilityLabel={`${KIND_LABEL[kind]}. Change`}
+        onPress={onChangeKind}
+        style={({ pressed }) => [s.chip, lift, pressed && { opacity: 0.7 }]}
+      >
+        <Text maxFontSizeMultiplier={1.2} style={s.chipKind}>{KIND_LABEL[kind]}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={s.chipChange}>Change</Text>
+      </Pressable>
+    </View>
+  );
+
+  const header = (
+    <>
+      <View style={s.searchRow}>
+        <SearchInput
+          maxFontSizeMultiplier={1.6}
+          testID="search"
+          value={q}
+          onChangeText={setQ}
+          onFocus={() => setSearch(true)}
+          placeholder="Search by shelter name or street"
+          placeholderTextColor={c.ink3}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+          autoCorrect={false}
+          style={s.search}
+          accessibilityLabel="Search shelters"
+        />
+        {searching && (
+          <Button
+            kind="link"
+            title="Map"
+            onPress={() => {
+              setQ("");
+              setSearch(false);
+            }}
+          />
+        )}
+      </View>
       {!searching && (
-        <View style={HAS_MAP ? s.mapBox : { backgroundColor: c.canvas, paddingBottom: 30 }}>
-          {HAS_MAP && (
-            <ShelterMap
-              shelters={shelters}
-              me={me}
-              recenter={recenter}
-              onSelect={(sh) => pick(sh, me ? milesBetween(me, sh) : null)}
-            />
-          )}
-          <View style={[HAS_MAP ? s.mapTop : s.plainTop, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
-            <View style={[s.chip, lift]}>
-              <BrandMark size={22} />
-              <Text maxFontSizeMultiplier={1.2} style={s.chipBrand}>SafeStay</Text>
-            </View>
-            <Pressable
-              testID="change-kind"
-              accessibilityRole="button"
-              accessibilityLabel={`${KIND_LABEL[kind]}. Change`}
-              onPress={onChangeKind}
-              style={({ pressed }) => [s.chip, lift, pressed && { opacity: 0.7 }]}
-            >
-              <Text maxFontSizeMultiplier={1.2} style={s.chipKind}>{KIND_LABEL[kind]}</Text>
-              <Text maxFontSizeMultiplier={1.2} style={s.chipChange}>Change</Text>
-            </Pressable>
-          </View>
+        <View style={s.tools}>
+          <Button
+            kind="link"
+            disabled={locating}
+            title={locating ? "Finding you…" : me ? "Show where I am" : "Use my location"}
+            onPress={() => (me ? setRecenter((n) => n + 1) : onLocate())}
+          />
         </View>
       )}
+      {notice && (
+        <Pressable onPress={onDismissNotice} style={{ marginHorizontal: 16, marginBottom: 6 }} accessibilityHint="Dismiss">
+          <Notice tone="open">{notice}  <Text style={{ color: c.ink2, textDecorationLine: "underline" }}>Close</Text></Notice>
+        </Pressable>
+      )}
+    </>
+  );
 
-      <View style={[s.sheet, searching && { paddingTop: insets.top + 6 }]}>
-        <View style={s.searchRow}>
-          <TextInput
-            maxFontSizeMultiplier={1.6}
-            testID="search"
-            value={q}
-            onChangeText={setQ}
-            onFocus={() => setSearch(true)}
-            placeholder="Search by shelter name or street"
-            placeholderTextColor={c.ink3}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-            autoCorrect={false}
-            style={s.search}
-            accessibilityLabel="Search shelters"
-          />
-          {searching && (
-            <Button
-              kind="link"
-              title="Map"
-              onPress={() => {
-                setQ("");
-                setSearch(false);
-              }}
-            />
-          )}
-        </View>
-        {!searching && (
-          <View style={s.tools}>
-            <Button
-              kind="link"
-              disabled={locating}
-              title={locating ? "Finding you…" : me ? "Show where I am" : "Use my location"}
-              onPress={() => (me ? setRecenter((n) => n + 1) : onLocate())}
-            />
-          </View>
+  const listProps = {
+    sections: rows.length && shown.length ? sections : [],
+    keyExtractor: (r: Row) => r.s.id,
+    keyboardShouldPersistTaps: "handled" as const,
+    keyboardDismissMode: "on-drag" as const,
+    stickySectionHeadersEnabled: false,
+    contentContainerStyle: { paddingHorizontal: 10, paddingBottom: insets.bottom + 20 },
+    renderSectionHeader: ({ section }: { section: (typeof sections)[number] }) => (
+      <>
+        <Text accessibilityRole="header" style={s.heading}>{section.title}</Text>
+        {section.empty && (
+          <Text style={s.emptyLine}>Nowhere has room right now. Call a shelter — beds sometimes free up.</Text>
         )}
-        {notice && (
-          <Pressable onPress={onDismissNotice} style={{ marginHorizontal: 16, marginBottom: 6 }} accessibilityHint="Dismiss">
-            <Notice tone="open">{notice}  <Text style={{ color: c.ink2, textDecorationLine: "underline" }}>Close</Text></Notice>
-          </Pressable>
-        )}
-
-        <SectionList
-          sections={rows.length && shown.length ? sections : []}
-          keyExtractor={(r) => r.s.id}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          stickySectionHeadersEnabled={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.ink3} />}
-          contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: insets.bottom + 20 }}
-          renderSectionHeader={({ section }) => (
-            <>
-              <Text accessibilityRole="header" style={s.heading}>{section.title}</Text>
-              {section.empty && (
-                <Text style={s.emptyLine}>Nowhere has room right now. Call a shelter — beds sometimes free up.</Text>
-              )}
-            </>
-          )}
-          renderItem={({ item }) => <ShelterRow row={item} onPress={() => pick(item.s, item.mi)} />}
-          ListEmptyComponent={
-            <Text style={s.empty}>
-              {refreshing
-                ? " "
-                : rows.length === 0
-                  ? "No shelters listed for this bed type yet."
-                  : `No shelter matches “${q.trim()}”.`}
-            </Text>
-          }
-          ListFooterComponent={
-            <View style={{ alignItems: "center", marginTop: 18 }}>
-              <Button kind="link" title="Shelter staff sign in" onPress={() => router.push("/staff")} />
-            </View>
-          }
-        />
+      </>
+    ),
+    renderItem: ({ item }: { item: Row }) => <ShelterRow row={item} onPress={() => pick(item.s, item.mi)} />,
+    ListEmptyComponent: (
+      <Text style={s.empty}>
+        {refreshing
+          ? " "
+          : rows.length === 0
+            ? "No shelters listed for this bed type yet."
+            : `No shelter matches “${q.trim()}”.`}
+      </Text>
+    ),
+    ListFooterComponent: (
+      <View style={{ alignItems: "center", marginTop: 18 }}>
+        <Button kind="link" title="Shelter staff sign in" onPress={() => router.push("/staff")} />
       </View>
+    ),
+  };
+
+  // Without a map there is nothing to drag a sheet over: the list is the screen.
+  if (!HAS_MAP)
+    return (
+      <View style={{ flex: 1, backgroundColor: c.surface }}>
+        {!searching && <View style={{ backgroundColor: c.canvas, paddingBottom: 30 }}>{chips}</View>}
+        <View style={[s.sheet, searching && { marginTop: 0, paddingTop: insets.top + 6 }]}>
+          {header}
+          <SectionList
+            {...listProps}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.ink3} />}
+          />
+        </View>
+      </View>
+    );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.sunk }}>
+      <ShelterMap
+        shelters={shelters}
+        me={me}
+        recenter={recenter}
+        bottomInset={sheetTop}
+        onSelect={(sh) => pick(sh, me ? milesBetween(me, sh) : null)}
+      />
+      {chips}
+      {/* Drag down to see more map, up to see more of the list. Counts refresh on
+          their own, so there is no pull-to-refresh to fight the drag. */}
+      <BottomSheet
+        ref={sheet}
+        index={1}
+        snapPoints={SNAPS}
+        topInset={insets.top}
+        enableDynamicSizing={false}
+        keyboardBehavior="extend"
+        android_keyboardInputMode="adjustResize"
+        onChange={(i) => {
+          if (i < 2 && searching) setSearch(false);
+        }}
+        backgroundStyle={{ backgroundColor: c.surface, borderRadius: radius.sheet }}
+        handleIndicatorStyle={{ backgroundColor: c.line2, width: 40 }}
+        style={lift}
+        // The library makes the whole sheet one element by default, which hides
+        // the search box and every shelter row from VoiceOver and TalkBack.
+        accessible={false}
+      >
+        {header}
+        <BottomSheetSectionList {...listProps} />
+      </BottomSheet>
     </View>
   );
 }

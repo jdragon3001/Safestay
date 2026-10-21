@@ -11,11 +11,14 @@ export default function ShelterMap({
   me,
   onSelect,
   recenter,
+  bottomInset = 0,
 }: {
   shelters: Shelter[];
   me: Coords | null;
   onSelect: (s: Shelter) => void;
   recenter: number;
+  /** How much of the map the sheet covers, so pins frame in the part you can see. */
+  bottomInset?: number;
 }) {
   const map = useRef<MapView>(null);
   const fitted = useRef(false);
@@ -28,7 +31,7 @@ export default function ShelterMap({
     if (me) pts.push({ latitude: me.lat, longitude: me.lng });
     requestAnimationFrame(() =>
       map.current?.fitToCoordinates(pts, {
-        edgePadding: { top: 100, right: 50, bottom: 70, left: 50 },
+        edgePadding: { top: 40, right: 50, bottom: 40, left: 50 },
         animated: false,
       }),
     );
@@ -46,6 +49,7 @@ export default function ShelterMap({
     <MapView
       ref={map}
       style={StyleSheet.absoluteFill}
+      mapPadding={{ top: 90, right: 0, bottom: bottomInset, left: 0 }}
       showsUserLocation={me != null}
       showsMyLocationButton={false}
       showsPointsOfInterests={false}

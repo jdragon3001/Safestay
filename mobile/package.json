@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.0.21",
+    "@gorhom/bottom-sheet": "^5.2.14",
     "@safestay/core": "workspace:*",
     "@supabase/supabase-js": "^2.112.4",
     "expo": "~58.0.16",
