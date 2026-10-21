@@ -33,6 +33,7 @@ export default function FindView({
   locating,
   refreshing,
   notice,
+  offline,
   onChangeKind,
   onLocate,
   onRefresh,
@@ -44,6 +45,7 @@ export default function FindView({
   locating: boolean;
   refreshing: boolean;
   notice: string | null;
+  offline: boolean;
   onChangeKind: () => void;
   onLocate: () => void;
   onRefresh: () => void;
@@ -150,6 +152,11 @@ export default function FindView({
           />
         </View>
       )}
+      {offline && (
+        <View style={{ marginHorizontal: 16, marginBottom: 6 }}>
+          <Notice>Can&apos;t reach SafeStay right now. Check your signal — this list refreshes by itself.</Notice>
+        </View>
+      )}
       {notice && (
         <Pressable onPress={onDismissNotice} style={{ marginHorizontal: 16, marginBottom: 6 }} accessibilityHint="Dismiss">
           <Notice tone="open">{notice}  <Text style={{ color: c.ink2, textDecorationLine: "underline" }}>Close</Text></Notice>
@@ -176,7 +183,7 @@ export default function FindView({
     renderItem: ({ item }: { item: Row }) => <ShelterRow row={item} onPress={() => pick(item.s, item.mi)} />,
     ListEmptyComponent: (
       <Text style={s.empty}>
-        {refreshing
+        {refreshing || offline
           ? " "
           : rows.length === 0
             ? "No shelters listed for this bed type yet."

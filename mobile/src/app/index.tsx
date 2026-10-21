@@ -56,9 +56,12 @@ export default function Seeker() {
   const [refreshing, setRefreshing] = useState(false);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
 
   const loadShelters = useCallback(async (k: BedKind) => {
-    const { data } = await supabase.from("public_shelters").select("*").eq("kind", k);
+    const { data, error } = await supabase.from("public_shelters").select("*").eq("kind", k);
+    // Keep the last list we had; say we are offline instead of "no shelters".
+    setOffline(!!error);
     if (data) setShelters((data as Shelter[]).map((row) => ({ ...row, accepting: row.accepting ?? true })));
   }, []);
 
@@ -167,6 +170,7 @@ export default function Seeker() {
       locating={locating}
       refreshing={refreshing}
       notice={notice}
+      offline={offline}
       onDismissNotice={() => setNotice(null)}
       onChangeKind={() => {
         clearKind();
