@@ -1,0 +1,41 @@
+# A first-time seeker: who's staying → list → shelter → first name → ticket.
+# Needs: local Supabase seeded (supabase db reset) and Metro running.
+appId: org.binaryheart.safestay
+name: Seeker holds a bed
+---
+# A fresh name per run, so holds left by earlier runs never match.
+- evalScript: ${output.guest = "Marcus" + Math.floor(1000 + Math.random() * 9000)}
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- extendedWaitUntil:
+    visible: "Let's find you a bed tonight."
+    timeout: 60000
+- tapOn:
+    id: kind-male
+- tapOn: "Skip location — show all shelters"
+- extendedWaitUntil:
+    visible:
+      id: "shelter-Anchor House \\(demo\\)"
+    timeout: 15000
+- tapOn:
+    id: "shelter-Anchor House \\(demo\\)"
+- extendedWaitUntil:
+    visible:
+      id: first-name
+    timeout: 10000
+- tapOn:
+    id: first-name
+- inputText: ${output.guest}
+- tapOn:
+    id: hold-bed
+- extendedWaitUntil:
+    visible: "Bed held for you"
+    timeout: 15000
+- assertVisible:
+    id: guest-name
+    text: ${output.guest}
+- assertVisible:
+    id: countdown
+    text: "(29|30)( minutes.*|:\\d\\d)"

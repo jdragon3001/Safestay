@@ -1,0 +1,71 @@
+# Steppers, the intake switch, and Delete account.
+# First: psql <local-db-url> -f .maestro/setup-disposable-staff.sql
+appId: org.binaryheart.safestay
+name: Staff controls and delete account
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Shelter staff sign in"
+    timeout: 60000
+- tapOn: "Shelter staff sign in"
+- extendedWaitUntil:
+    visible:
+      id: email
+    timeout: 15000
+- tapOn:
+    id: email
+- inputText: "throwaway@safestay.test"
+- tapOn:
+    id: password
+- inputText: "demo1234"
+- tapOn:
+    id: sign-in
+- tapOn:
+    text: "Not Now"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: intake-status
+    timeout: 20000
+- assertVisible: "Open — taking people"
+- tapOn: "Accepting people"
+- extendedWaitUntil:
+    visible: "Closed — not accepting"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "One more Filled"
+- tapOn:
+    label: "One more Filled"
+    text: "One more Filled"
+- scrollUntilVisible:
+    element: "Delete account"
+- tapOn: "Delete account"
+- extendedWaitUntil:
+    visible:
+      id: delete-password
+    timeout: 10000
+# A wrong password is refused by the database, not just the screen.
+- tapOn:
+    id: delete-password
+- inputText: "not-the-password"
+- tapOn:
+    id: delete-word
+- inputText: "DELETE"
+- tapOn:
+    id: delete-confirm
+- extendedWaitUntil:
+    visible: "That password is not right."
+    timeout: 10000
+- tapOn:
+    id: delete-password
+- eraseText: 30
+- inputText: "demo1234"
+- tapOn:
+    id: delete-confirm
+- tapOn:
+    text: "Not Now"
+    optional: true
+- extendedWaitUntil:
+    visible: "Let's find you a bed tonight.|Has room tonight.*|HAS ROOM TONIGHT.*"
+    timeout: 15000

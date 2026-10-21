@@ -1,0 +1,17 @@
+# Staff mark the seeker a no-show (done by the runner script below, as SQL);
+# when the seeker comes back to the app, the ticket must say the hold ended.
+# Run: maestro test -e ANON=<local anon key> .maestro/seeker-no-show.yaml
+appId: org.binaryheart.safestay
+name: Seeker sees a staff no-show
+---
+- runFlow: seeker-hold.yaml
+- runScript:
+    file: no-show.js
+    env:
+      GUEST: ${output.guest}
+- pressKey: Home
+- launchApp
+- extendedWaitUntil:
+    visible: "Your hold has ended|YOUR HOLD HAS ENDED"
+    timeout: 15000
+- assertVisible: "Did you get your bed at Anchor House \\(demo\\)\\?"

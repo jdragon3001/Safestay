@@ -52,6 +52,7 @@ export default function Admin() {
 
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
+    let poll: ReturnType<typeof setInterval> | null = null;
     (async () => {
       const { data: session } = await supabase.auth.getSession();
       if (!session.session) return router.replace("/admin/login");
@@ -107,9 +108,14 @@ export default function Admin() {
           () => load(s.id),
         )
         .subscribe();
+      // Safety net: right after a database restart Realtime drops the first event
+      // to the first subscriber (reproduced locally), and a person walking here
+      // must not be invisible until someone reloads.
+      poll = setInterval(() => load(s.id), 30_000);
     })();
     return () => {
       if (channel) supabase.removeChannel(channel);
+      if (poll) clearInterval(poll);
     };
   }, [router, load, reload]);
 

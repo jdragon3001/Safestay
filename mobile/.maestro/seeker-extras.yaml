@@ -1,0 +1,40 @@
+# Release a hold, hold again and report the outcome, search, and change bed type.
+appId: org.binaryheart.safestay
+name: Seeker releases, reports, searches
+---
+- runFlow: seeker-hold.yaml
+- tapOn: "I'm not going — release this bed"
+- tapOn: "Release bed"
+- extendedWaitUntil:
+    visible: "Search shelters"
+    timeout: 15000
+# Hold again; the device's earlier hold is released so this is allowed.
+- tapOn:
+    id: "shelter-Anchor House \\(demo\\)"
+- extendedWaitUntil:
+    visible:
+      id: hold-bed
+    timeout: 10000
+- tapOn:
+    id: hold-bed
+- extendedWaitUntil:
+    visible: "Bed held for you"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "I got my bed"
+- tapOn: "I got my bed"
+- extendedWaitUntil:
+    visible: "Glad you made it.*"
+    timeout: 10000
+- tapOn: "Search shelters"
+- inputText: "Maple"
+- assertVisible:
+    id: "shelter-Maple Street Shelter \\(demo\\)"
+- assertNotVisible:
+    id: "shelter-Anchor House \\(demo\\)"
+- tapOn: "Map"
+- tapOn:
+    id: change-kind
+- extendedWaitUntil:
+    visible: "Who is staying\\?"
+    timeout: 10000
