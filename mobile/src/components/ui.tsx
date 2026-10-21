@@ -37,6 +37,7 @@ export function Button({ title, onPress, kind = "primary", disabled, busy, style
         kind === "quiet" && [s.quiet, pressed && { backgroundColor: c.sunk }],
         kind === "danger" && [s.quiet, { borderColor: "rgba(179,54,43,0.4)" }, pressed && { backgroundColor: c.fullSoft }],
         (kind === "link" || kind === "dangerLink") && s.link,
+        off && kind !== "primary" && { opacity: 0.4 },
         pressed && kind !== "link" && kind !== "dangerLink" && { transform: [{ scale: 0.975 }] },
         pressed && (kind === "link" || kind === "dangerLink") && { opacity: 0.55 },
         style,

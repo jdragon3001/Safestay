@@ -127,31 +127,10 @@ export default function StaffDashboard() {
     router.replace("/staff/login");
   }
 
-  function deleteAccount() {
-    Alert.alert(
-      "Delete your account?",
-      "Your login is removed for good. If you are the only staff login for your shelter, it comes off the map.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete my account",
-          style: "destructive",
-          onPress: async () => {
-            if (!(await unregisterStaffPush())) return Alert.alert("No connection", "SafeStay couldn't be reached. Check your signal and try again.");
-            const { error } = await supabase.rpc("delete_my_account");
-            if (error) return Alert.alert("Could not delete your account", error.message);
-            await supabase.auth.signOut();
-            router.replace("/");
-          },
-        },
-      ],
-    );
-  }
-
   const account = (
     <View style={s.account}>
       <Button kind="quiet" title="Sign out" onPress={signOut} testID="sign-out" />
-      <Button kind="dangerLink" title="Delete account" onPress={deleteAccount} style={{ marginTop: 6 }} />
+      <Button kind="dangerLink" title="Delete account" onPress={() => router.push("/staff/delete")} style={{ marginTop: 6 }} />
     </View>
   );
 

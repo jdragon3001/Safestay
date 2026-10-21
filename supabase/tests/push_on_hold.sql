@@ -14,6 +14,8 @@ begin
   insert into auth.users (id, email, aud, role) values
     (a_staff, 'a-' || a_staff || '@test.local', 'authenticated', 'authenticated'),
     (b_staff, 'b-' || b_staff || '@test.local', 'authenticated', 'authenticated');
+  update auth.users set encrypted_password = extensions.crypt('test-pass-1', extensions.gen_salt('bf'))
+   where id = a_staff;
   insert into shelters (name, address, lat, lng, approved) values ('Test A', '1 A St', 39.1, -86.5, true) returning id into a_shelter;
   insert into shelters (name, address, lat, lng, approved) values ('Test B', '1 B St', 39.2, -86.5, true) returning id into b_shelter;
   insert into shelter_admins values (a_shelter, a_staff), (b_shelter, b_staff);
@@ -47,7 +49,13 @@ begin
 
   -- A's only admin deletes their account: A leaves the public map.
   perform set_config('request.jwt.claims', json_build_object('sub', a_staff, 'role', 'authenticated')::text, true);
-  perform delete_my_account();
+  begin
+    perform delete_my_account('wrong-password');
+    raise exception 'delete_my_account accepted a wrong password';
+  exception when sqlstate '28P01' then null;
+  end;
+  assert exists (select 1 from auth.users where id = a_staff), 'a wrong password still deleted the account';
+  perform delete_my_account('test-pass-1');
   assert not exists (select 1 from auth.users where id = a_staff), 'auth user was not deleted';
   assert not exists (select 1 from public_shelters where id = a_shelter), 'orphaned shelter A is still on the public map';
   assert exists (select 1 from public_shelters where id = b_shelter), 'shelter B wrongly left the map';

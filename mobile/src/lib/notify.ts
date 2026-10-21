@@ -7,7 +7,7 @@ import { serverNow, supabase } from "./supabase";
 
 const CHANNEL = "holds";
 const REMINDER_KEY = "safestay.reminder";
-const PUSH_KEY = "safestay.pushToken";
+export const PUSH_KEY = "safestay.pushToken";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
