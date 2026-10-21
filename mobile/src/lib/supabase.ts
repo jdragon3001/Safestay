@@ -1,10 +1,19 @@
 import "./polyfills";
 import { AppState, Platform } from "react-native";
+import Constants from "expo-constants";
 import { createClient } from "@supabase/supabase-js";
 
-// The Android emulator reaches the computer it runs on at 10.0.2.2, not 127.0.0.1.
-const local = (u: string) =>
-  __DEV__ && Platform.OS === "android" ? u.replace(/127\.0\.0\.1|localhost/, "10.0.2.2") : u;
+// In development, ".env.local" says 127.0.0.1 and the app swaps in the address
+// of the computer Metro is running on — so a real phone on Wi-Fi (or a hotspot)
+// reaches it without editing anything. The Android emulator's fallback is 10.0.2.2.
+const metroHost = Constants.expoConfig?.hostUri?.split(":")[0];
+const devHost =
+  metroHost && !/^(localhost|127\.0\.0\.1)$/.test(metroHost)
+    ? metroHost
+    : Platform.OS === "android"
+      ? "10.0.2.2"
+      : null;
+const local = (u: string) => (__DEV__ && devHost ? u.replace(/127\.0\.0\.1|localhost/, devHost) : u);
 
 export const WEB_URL = local(process.env.EXPO_PUBLIC_WEB_URL ?? "");
 
