@@ -30,6 +30,7 @@ import {
   type Hold,
   type Shelter,
 } from "@/lib/safestay";
+import Link from "next/link";
 import Onboarding, { BrandMark } from "@/components/Onboarding";
 import HoldTicket from "@/components/HoldTicket";
 
@@ -217,10 +218,10 @@ export default function Seeker() {
   return (
     <main className="h-dvh flex flex-col overflow-hidden">
       <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3.5 py-2.5 bg-surface border-b border-line z-10">
-        <div className="flex items-center gap-1.5">
+        <Link href="/?home" className="flex items-center gap-1.5 justify-self-start">
           <BrandMark />
           <span className="text-[15px] font-extrabold tracking-tight">SafeStay</span>
-        </div>
+        </Link>
         <button
           onClick={() => {
             clearKind();
