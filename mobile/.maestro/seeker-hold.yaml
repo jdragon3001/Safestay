@@ -9,12 +9,21 @@ name: Seeker holds a bed
     clearState: true
     permissions:
       notifications: allow
+      location: inuse
 - extendedWaitUntil:
     visible: "Let's find you a bed tonight."
     timeout: 60000
 - tapOn:
     id: kind-male
-- tapOn: "Skip location — show all shelters"
+# Demo shelters only show in test mode.
+- tapOn:
+    id: test-mode
+- tapOn:
+    id: test-password
+- inputText: test
+- pressKey: Enter
+- tapOn:
+    id: show-near-me
 - extendedWaitUntil:
     visible:
       id: "shelter-Anchor House \\(demo\\)"

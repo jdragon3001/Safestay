@@ -19,9 +19,15 @@ function assert(cond, label) {
 }
 
 const browser = await chromium.launch();
+// The demo shelters only show in test mode (the "⋯" next to staff sign in).
+const seekerContext = async (opts) => {
+  const ctx = await browser.newContext(opts);
+  await ctx.addInitScript(() => localStorage.setItem("safestay.test", "on"));
+  return ctx;
+};
 
 // ---- seeker: a woman with a phone, standing near downtown Bloomington ----
-const phone = await browser.newContext({
+const phone = await seekerContext({
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 2,
   geolocation: { latitude: 39.1653, longitude: -86.5264 },
@@ -99,11 +105,11 @@ await admin.waitForSelector('[data-testid="no-arrivals"]', { timeout: 10000 });
 ok("marking arrived clears the hold and fills the bed");
 
 // ---- the seeker's ticket is spent; a fresh device sees the lower count ----
-const fresh = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const fresh = await seekerContext({ viewport: { width: 390, height: 844 } });
 const other = await fresh.newPage();
 await other.goto(`${BASE}/find`, { waitUntil: "networkidle" });
 await other.getByRole("button", { name: "A woman" }).click();
-await other.getByRole("button", { name: /Skip location/ }).click();
+await other.getByRole("button", { name: "Show shelters near me" }).click();
 await other.waitForSelector("text=Has room tonight", { timeout: 15000 });
 await other.getByRole("button", { name: /Anchor/ }).first().click();
 await other.waitForTimeout(600);
@@ -111,7 +117,7 @@ const after = Number(await other.getByTestId("sheet-available").textContent());
 assert(after === before - 1, `public count dropped ${before} → ${after} after check-in`);
 
 // ---- returning visitor: onboarding is skipped, location must STILL happen ----
-const returning = await browser.newContext({
+const returning = await seekerContext({
   viewport: { width: 390, height: 844 },
   geolocation: { latitude: 39.1653, longitude: -86.5264 },
   permissions: ["geolocation"],
@@ -128,20 +134,20 @@ assert(
   "returning visitor is located again without onboarding",
 );
 
-// ---- someone who skipped location can turn it back on ----
-const skipper = await browser.newContext({
+// ---- someone who said no to location can turn it back on ----
+const skipper = await seekerContext({
   viewport: { width: 390, height: 844 },
   geolocation: { latitude: 39.1653, longitude: -86.5264 },
-  permissions: ["geolocation"],
 });
 const sk = await skipper.newPage();
 await sk.goto(`${BASE}/find`, { waitUntil: "networkidle" });
 await sk.getByRole("button", { name: "A woman" }).click();
-await sk.getByRole("button", { name: /Skip location/ }).click();
+await sk.getByRole("button", { name: "Show shelters near me" }).click();
 await sk.waitForSelector("text=Has room tonight", { timeout: 15000 });
+await skipper.grantPermissions(["geolocation"]);
 await sk.getByRole("button", { name: "Use my location" }).click();
 await sk.waitForSelector("text=Closest first", { timeout: 15000 });
-ok("skipping location is recoverable from the list header");
+ok("saying no to location is recoverable from the list header");
 
 // The map has already framed itself by now, so this is the path where a
 // mid-flight Leaflet zoom animation used to swallow the move and strand the dot.

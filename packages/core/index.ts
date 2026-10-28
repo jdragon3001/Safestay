@@ -90,7 +90,7 @@ export function telHref(phone: string | null): string {
 const DEVICE_KEY = "safestay.device";
 export const PROFILE_KEY = "safestay.kind";
 export const HOLD_KEY = "safestay.hold";
-const GEO_KEY = "safestay.geo";
+const TEST_KEY = "safestay.test";
 const NAME_KEY = "safestay.name";
 
 /** The whole of a seeker's identity: a random id in their own browser. */
@@ -111,13 +111,14 @@ export const saveKind = (k: BedKind) => localStorage.setItem(PROFILE_KEY, k);
 export const clearKind = () => localStorage.removeItem(PROFILE_KEY);
 
 /**
- * Whether the seeker wants us to use their location. Onboarding only runs once,
- * so this has to be remembered — otherwise a returning visitor is never asked
- * for location again and the map silently loses every distance.
+ * Test mode shows only the demo shelters, from anywhere, so the owner can try
+ * every flow far from Bloomington. The password only stops accidental taps: it
+ * ships in the app, and the server lets test mode reach nothing real.
  */
-export const wantsLocation = () => localStorage.getItem(GEO_KEY) !== "off";
-export const setWantsLocation = (on: boolean) =>
-  localStorage.setItem(GEO_KEY, on ? "on" : "off");
+export const TEST_PASSWORD = "test";
+export const isTestMode = () => localStorage.getItem(TEST_KEY) === "on";
+export const setTestMode = (on: boolean) =>
+  on ? localStorage.setItem(TEST_KEY, "on") : localStorage.removeItem(TEST_KEY);
 
 /** First name only — enough for staff to find the bed, and nothing more. */
 export const readName = () => localStorage.getItem(NAME_KEY) ?? "";

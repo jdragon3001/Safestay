@@ -52,8 +52,8 @@ A reservation is **active** when `status='held' AND expires_at > now()`.
 Terminal statuses: `arrived`, `cancelled`, `expired` (only ever set explicitly;
 an untouched expired hold just stops counting).
 
-Exposed to the public through one view, `public_shelters`, so anon clients never
-touch base tables.
+Exposed to the public through `nearby_shelters(kind, lat, lng)` — shelters
+within 10 miles, never demo ones — so anon clients never touch base tables.
 
 ## 5. Rules
 

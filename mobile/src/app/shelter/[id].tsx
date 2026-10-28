@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
   deviceId,
+  isTestMode,
   directionsHref,
   formatMiles,
   LEVEL_TEXT,
@@ -26,7 +27,8 @@ const walkTo = (lat: number, lng: number) =>
 
 /** One place, and the single decision attached to it. */
 export default function ShelterSheet() {
-  const { id, kind, mi } = useLocalSearchParams<{ id: string; kind: string; mi?: string }>();
+  const { id, kind, mi, lat, lng } = useLocalSearchParams<{ id: string; kind: string; mi?: string; lat?: string; lng?: string }>();
+  const at = { p_lat: lat ? Number(lat) : null, p_lng: lng ? Number(lng) : null };
   const miles = mi ? Number(mi) : null;
   const [s, setS] = useState<Shelter | null>(null);
   // "Gone" and "couldn't ask" are different answers; only the server can say gone.
@@ -38,7 +40,10 @@ export default function ShelterSheet() {
 
   async function load() {
     setFailed(null);
-    const { data, error: err } = await supabase.from("public_shelters").select("*").eq("id", id).eq("kind", kind).maybeSingle();
+    const { data, error: err } = await supabase
+      .rpc("nearby_shelters", { p_kind: kind, ...at, p_test: isTestMode() })
+      .eq("id", id)
+      .maybeSingle();
     if (data) setS({ ...(data as Shelter), accepting: (data as Shelter).accepting ?? true });
     else setFailed(err ? "offline" : "missing");
   }
@@ -58,6 +63,7 @@ export default function ShelterSheet() {
       p_kind: s.kind,
       p_device: device,
       p_name: name.trim(),
+      ...at,
     });
     if (err) {
       setBusy(false);
