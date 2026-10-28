@@ -27,20 +27,42 @@ import HoldTicket from "@/components/HoldTicket";
 
 SplashScreen.preventAutoHideAsync();
 
-/** A day-old hold, or one the person released, is not worth showing again. */
-async function fetchHold(device: string): Promise<Hold | null> {
+// The last ticket the server confirmed, so it still shows with no signal — the
+// moment someone is walking to the shelter is the moment they lose it.
+const HOLD_CACHE = "safestay.holdCache";
+
+function cachedHold(): Hold | null {
+  try {
+    const h = JSON.parse(localStorage.getItem(HOLD_CACHE) ?? "null") as Hold | null;
+    return h && h.id === readHoldId() ? h : null;
+  } catch {
+    return null;
+  }
+}
+
+function forgetHold() {
+  clearHoldId();
+  localStorage.removeItem(HOLD_CACHE);
+  cancelHoldReminder();
+}
+
+/**
+ * A day-old hold, or one the person released, is not worth showing again.
+ * `undefined` means SafeStay couldn't be reached: keep whatever is on screen.
+ */
+async function fetchHold(device: string): Promise<Hold | null | undefined> {
   const id = readHoldId();
   if (!id) return null;
   const { data, error } = await supabase.rpc("get_reservation", { p_id: id, p_device: device });
-  if (error) return null; // offline: keep the id, try again on the next focus
+  if (error) return undefined;
   const r = (data as Hold[] | null)?.[0];
   // Kept after its 30 minutes so the ticket can ask whether the bed was really there.
   const recent = r && r.status !== "cancelled" && serverNow() - new Date(r.expires_at).getTime() < 12 * 3600e3;
   if (!recent) {
-    clearHoldId();
-    cancelHoldReminder();
+    forgetHold();
     return null;
   }
+  localStorage.setItem(HOLD_CACHE, JSON.stringify(r));
   // Staff checked them in or marked a no-show: the ticket asks how it went, no reminder.
   if (r.status !== "held") cancelHoldReminder();
   return r;
@@ -48,9 +70,10 @@ async function fetchHold(device: string): Promise<Hold | null> {
 
 export default function Seeker() {
   const device = useRef("");
-  const [ready, setReady] = useState(false);
-  const [kind, setKind] = useState<BedKind | null>(null);
-  const [hold, setHold] = useState<Hold | null>(null);
+  // With a saved ticket there is nothing to wait for: show it, then check the server.
+  const [hold, setHold] = useState<Hold | null>(cachedHold);
+  const [ready, setReady] = useState(() => hold != null);
+  const [kind, setKind] = useState<BedKind | null>(readKind);
   const [me, setMe] = useState<Coords | null>(null);
   const [shelters, setShelters] = useState<Shelter[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -75,9 +98,8 @@ export default function Seeker() {
         fetchHold(device.current).then((h) => {
           if (cancelled) return;
           setKind(readKind());
-          setHold(h);
+          setHold((cur) => (h === undefined ? (cur ?? cachedHold()) : h));
           setReady(true);
-          SplashScreen.hideAsync();
         });
       refresh();
       const sub = AppState.addEventListener("change", (st) => st === "active" && refresh());
@@ -87,6 +109,10 @@ export default function Seeker() {
       };
     }, []),
   );
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
 
   // Counts change while the app sits in a pocket; Realtime does not reach anon
   // seekers through RLS, so refetch whenever the app comes back to the front.
@@ -122,8 +148,7 @@ export default function Seeker() {
   }
 
   function dropHold() {
-    clearHoldId();
-    cancelHoldReminder();
+    forgetHold();
     setHold(null);
   }
 

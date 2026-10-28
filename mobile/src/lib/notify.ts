@@ -45,8 +45,9 @@ export async function scheduleHoldReminder(hold: Hold) {
   if (readHoldId() !== hold.id) return;
   const id = await Notifications.scheduleNotificationAsync({
     content: {
-      title: "10 minutes left on your bed",
-      body: `${hold.shelter_name} is holding it under the name ${hold.guest_name}.`,
+      // Staff checking them in never reaches this phone, so it must stay true if they already have.
+      title: "Not there yet? 10 minutes left",
+      body: `${hold.shelter_name} is holding your bed under the name ${hold.guest_name}. Already checked in? You can ignore this.`,
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,

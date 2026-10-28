@@ -165,3 +165,125 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Landing demo: one 10s loop shared by every part so they stay in step.
+   0–10% idle · 10–30% route draws · 32% closest row + pin light up ·
+   50% bed held, count 9→8, timer runs · 88–96% everything resets. */
+.demo {
+  --demo: 10s;
+}
+.demo-route {
+  stroke: var(--color-brand);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: demo-route var(--demo) var(--ease-out) infinite;
+}
+.demo-ring {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: demo-ring var(--demo) var(--ease-out) infinite;
+}
+.demo-row {
+  animation: demo-row var(--demo) ease infinite;
+}
+.demo-before {
+  animation: demo-before var(--demo) ease infinite;
+}
+.demo-after {
+  opacity: 0;
+  animation: demo-after var(--demo) ease infinite;
+}
+.demo-timer {
+  opacity: 0;
+  transform-origin: left;
+  animation: demo-timer var(--demo) linear infinite;
+}
+@keyframes demo-route {
+  0%, 10% { stroke-dashoffset: 1; opacity: 1; }
+  30%, 88% { stroke-dashoffset: 0; opacity: 1; }
+  96%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes demo-ring {
+  0%, 30% { opacity: 0; transform: scale(0.5); }
+  36% { opacity: 0.25; transform: scale(1); }
+  88% { opacity: 0.18; transform: scale(1); }
+  96%, 100% { opacity: 0; transform: scale(1); }
+}
+@keyframes demo-row {
+  0%, 30% { box-shadow: inset 0 0 0 2px transparent; }
+  36%, 88% { box-shadow: inset 0 0 0 2px var(--color-brand); }
+  96%, 100% { box-shadow: inset 0 0 0 2px transparent; }
+}
+@keyframes demo-before {
+  0%, 48% { opacity: 1; }
+  52%, 90% { opacity: 0; }
+  95%, 100% { opacity: 1; }
+}
+@keyframes demo-after {
+  0%, 48% { opacity: 0; }
+  52%, 90% { opacity: 1; }
+  95%, 100% { opacity: 0; }
+}
+@keyframes demo-timer {
+  0%, 50% { opacity: 0; transform: scaleX(1); }
+  52% { opacity: 1; transform: scaleX(1); }
+  90% { opacity: 1; transform: scaleX(0.82); }
+  95%, 100% { opacity: 0; transform: scaleX(0.82); }
+}
+.hero-cue svg {
+  animation: hero-nudge 2s ease-in-out 3s infinite;
+}
+@keyframes hero-nudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
+}
+/* Hero backdrop: a faint map grid, densest behind the card, gone under the headline. */
+.hero-grid {
+  background-image: radial-gradient(rgba(28, 37, 48, 0.13) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 55% 65% at 72% 52%, #000 10%, transparent 80%);
+}
+@media (max-width: 767px) {
+  .hero-grid {
+    mask-image: radial-gradient(ellipse 90% 45% at 50% 78%, #000 10%, transparent 80%);
+  }
+}
+.hero-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+.hero-glow {
+  width: 620px;
+  height: 620px;
+  background: radial-gradient(closest-side, rgba(10, 127, 61, 0.12), transparent);
+}
+/* How it works: the route fills in as the section scrolls into view. */
+.how-line {
+  background: linear-gradient(var(--color-brand), var(--color-brand)) left / 100% 100% no-repeat,
+    var(--color-line);
+}
+@supports (animation-timeline: view()) {
+  .how-line {
+    animation: how-line linear both;
+    animation-timeline: view();
+    animation-range: entry 40% cover 45%;
+  }
+  @keyframes how-line {
+    from { background-size: 0% 100%, auto; }
+    to { background-size: 100% 100%, auto; }
+  }
+}
+/* The global rule above would spin an infinite loop at 0.01ms; show the still frame instead. */
+@media (prefers-reduced-motion: reduce) {
+  .demo *,
+  .hero-cue *,
+  .how-line {
+    animation: none !important;
+  }
+}
