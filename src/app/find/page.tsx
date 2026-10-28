@@ -31,7 +31,7 @@ import {
   type Shelter,
 } from "@/lib/safestay";
 import Link from "next/link";
-import Onboarding, { BrandMark } from "@/components/Onboarding";
+import Onboarding, { BrandMark, StaffFooter } from "@/components/Onboarding";
 import HoldTicket from "@/components/HoldTicket";
 
 const ShelterMap = dynamic(() => import("@/components/ShelterMap"), {
@@ -290,6 +290,7 @@ export default function Seeker() {
             rows={sorted}
             located={me != null}
             test={test}
+            onTestOn={() => setTest(true)}
             locating={locating}
             onPick={(id) => setSelectedId(id)}
             onRecenter={() => setRecenter((n) => n + 1)}
@@ -325,6 +326,7 @@ function ListSheet({
   rows,
   located,
   test,
+  onTestOn,
   locating,
   onPick,
   onLocate,
@@ -333,6 +335,7 @@ function ListSheet({
   rows: Row[];
   located: boolean;
   test: boolean;
+  onTestOn: () => void;
   locating: boolean;
   onPick: (id: string) => void;
   onLocate: () => void;
@@ -414,6 +417,7 @@ function ListSheet({
             ))}
           </>
         )}
+        <StaffFooter onTestOn={onTestOn} />
       </div>
     </div>
   );
