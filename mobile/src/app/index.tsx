@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState, View } from "react-native";
+import { Alert, AppState, Linking, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import {
   clearHoldId,
   clearKind,
   deviceId,
+  isTestMode,
   milesBetween,
   readHoldId,
   readKind,
   saveKind,
-  setWantsLocation,
+  setTestMode,
   walkMinutes,
-  wantsLocation,
   type BedKind,
   type Coords,
   type Hold,
@@ -80,13 +80,20 @@ export default function Seeker() {
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
+  const [test, setTest] = useState(isTestMode);
 
   const loadShelters = useCallback(async (k: BedKind) => {
-    const { data, error } = await supabase.from("public_shelters").select("*").eq("kind", k);
+    if (!me && !test) return setShelters([]);
+    const { data, error } = await supabase.rpc("nearby_shelters", {
+      p_kind: k,
+      p_lat: me?.lat ?? null,
+      p_lng: me?.lng ?? null,
+      p_test: test,
+    });
     // Keep the last list we had; say we are offline instead of "no shelters".
     setOffline(!!error);
     if (data) setShelters((data as Shelter[]).map((row) => ({ ...row, accepting: row.accepting ?? true })));
-  }, []);
+  }, [me, test]);
 
   // Boot, every return to this screen (e.g. after holding a bed in the sheet), and
   // every return to the app — staff may have checked them in or marked a no-show.
@@ -98,6 +105,7 @@ export default function Seeker() {
         fetchHold(device.current).then((h) => {
           if (cancelled) return;
           setKind(readKind());
+          setTest(isTestMode());
           setHold((cur) => (h === undefined ? (cur ?? cachedHold()) : h));
           setReady(true);
         });
@@ -131,7 +139,8 @@ export default function Seeker() {
   }, [kind, hold, loadShelters]);
 
   useEffect(() => {
-    if (!ready || !kind || me || !wantsLocation()) return;
+    // Shelters only show within 10 miles, so every launch asks where they are.
+    if (!ready || !kind || me) return;
     let cancelled = false;
     locate().then((p) => !cancelled && p && setMe(p));
     return () => {
@@ -196,6 +205,11 @@ export default function Seeker() {
       refreshing={refreshing}
       notice={notice}
       offline={offline}
+      test={test}
+      onTestOff={() => {
+        setTestMode(false);
+        setTest(false);
+      }}
       onDismissNotice={() => setNotice(null)}
       onChangeKind={() => {
         clearKind();
@@ -208,11 +222,14 @@ export default function Seeker() {
         setRefreshing(false);
       }}
       onLocate={async () => {
-        setWantsLocation(true);
         setLocating(true);
         const p = await locate();
-        if (p) setMe(p);
         setLocating(false);
+        if (p) return setMe(p);
+        Alert.alert("Location is off", "SafeStay shows shelters within 10 miles of you, so it needs your location.", [
+          { text: "Not now", style: "cancel" },
+          { text: "Open Settings", onPress: () => Linking.openSettings() },
+        ]);
       }}
     />
   );

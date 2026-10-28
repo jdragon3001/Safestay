@@ -44,6 +44,17 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: c.surface },
           }}
         />
+        <Stack.Screen
+          name="test-mode"
+          options={{
+            presentation: "formSheet",
+            headerShown: false,
+            sheetAllowedDetents: "fitToContents",
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 22,
+            contentStyle: { backgroundColor: c.surface },
+          }}
+        />
         <Stack.Screen name="staff/login" options={{ title: "Shelter staff" }} />
         <Stack.Screen name="staff/index" options={{ title: "Tonight's beds" }} />
         <Stack.Screen name="staff/delete" options={{ title: "Delete account", presentation: "modal" }} />

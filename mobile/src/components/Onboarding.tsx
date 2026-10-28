@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { setWantsLocation, type BedKind } from "@safestay/core";
+import { type BedKind } from "@safestay/core";
 import { Brand, Button, Text } from "./ui";
 import { c, radius } from "@/lib/theme";
 
@@ -18,11 +18,6 @@ export default function Onboarding({ onDone }: { onDone: (kind: BedKind) => void
   const [kind, setKind] = useState<BedKind | null>(null);
   const insets = useSafeAreaInsets();
 
-  function finish(withLocation: boolean) {
-    if (!kind) return;
-    setWantsLocation(withLocation);
-    onDone(kind);
-  }
 
   return (
     <ScrollView
@@ -62,16 +57,10 @@ export default function Onboarding({ onDone }: { onDone: (kind: BedKind) => void
       </View>
 
       <View style={{ paddingTop: 32 }}>
-        <Button testID="show-near-me" title="Show shelters near me" disabled={!kind} onPress={() => finish(true)} />
-        <Button
-          kind="link"
-          title="Skip location — show all shelters"
-          disabled={!kind}
-          onPress={() => finish(false)}
-          style={{ marginTop: 8 }}
-        />
-        <View style={s.staff}>
+        <Button testID="show-near-me" title="Show shelters near me" disabled={!kind} onPress={() => kind && onDone(kind)} />
+        <View style={[s.staff, { flexDirection: "row", justifyContent: "center" }]}>
           <Button kind="link" title="Shelter staff sign in" onPress={() => router.push("/staff")} />
+          <Button testID="test-mode" kind="link" title="⋯" onPress={() => router.push("/test-mode")} />
         </View>
       </View>
     </ScrollView>

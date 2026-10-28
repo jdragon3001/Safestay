@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { setWantsLocation, type BedKind } from "@/lib/safestay";
+import { isTestMode, setTestMode, TEST_PASSWORD, type BedKind } from "@/lib/safestay";
 
 const CHOICES: { kind: BedKind; label: string; sub: string }[] = [
   { kind: "male", label: "A man", sub: "Men's beds" },
@@ -18,13 +18,6 @@ const CHOICES: { kind: BedKind; label: string; sub: string }[] = [
 export default function Onboarding({ onDone }: { onDone: (kind: BedKind) => void }) {
   const [kind, setKind] = useState<BedKind | null>(null);
 
-  // Only records the preference — the map screen does the actual locating, so
-  // it also happens on every later visit when onboarding no longer runs.
-  function finish(withLocation: boolean) {
-    if (!kind) return;
-    setWantsLocation(withLocation);
-    onDone(kind);
-  }
 
   return (
     <main className="min-h-dvh flex flex-col px-6 py-10 max-w-md mx-auto">
@@ -66,20 +59,23 @@ export default function Onboarding({ onDone }: { onDone: (kind: BedKind) => void
       </div>
 
       <div className="pt-8">
-        <button className="btn-primary w-full" disabled={!kind} onClick={() => finish(true)}>
+        <button className="btn-primary w-full" disabled={!kind} onClick={() => kind && onDone(kind)}>
           Show shelters near me
         </button>
-        <button
-          className="w-full text-[13.5px] text-ink-3 mt-4 py-2 hover:text-ink-2"
-          disabled={!kind}
-          onClick={() => finish(false)}
-        >
-          Skip location — show all shelters
-        </button>
-        <p className="text-center mt-7 pt-5 border-t border-line">
+        <p className="flex items-center justify-center gap-3 mt-7 pt-5 border-t border-line">
           <Link href="/admin/login" className="text-[12.5px] text-ink-3 hover:text-ink-2">
             Shelter staff sign in
           </Link>
+          <button
+            aria-label="Test mode"
+            className="text-[12.5px] text-ink-3 px-1"
+            onClick={() => {
+              if (isTestMode()) return;
+              if (window.prompt("Test mode password") === TEST_PASSWORD) setTestMode(true);
+            }}
+          >
+            ⋯
+          </button>
         </p>
       </div>
     </main>

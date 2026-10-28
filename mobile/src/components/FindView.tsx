@@ -34,6 +34,8 @@ export default function FindView({
   refreshing,
   notice,
   offline,
+  test,
+  onTestOff,
   onChangeKind,
   onLocate,
   onRefresh,
@@ -46,6 +48,8 @@ export default function FindView({
   refreshing: boolean;
   notice: string | null;
   offline: boolean;
+  test: boolean;
+  onTestOff: () => void;
   onChangeKind: () => void;
   onLocate: () => void;
   onRefresh: () => void;
@@ -81,7 +85,10 @@ export default function FindView({
   ];
 
   const pick = (s: Shelter, mi: number | null) =>
-    router.push({ pathname: "/shelter/[id]", params: { id: s.id, kind: s.kind, mi: mi == null ? "" : String(mi) } });
+    router.push({
+      pathname: "/shelter/[id]",
+      params: { id: s.id, kind: s.kind, mi: mi == null ? "" : String(mi), lat: me?.lat ?? "", lng: me?.lng ?? "" },
+    });
 
   function setSearch(on: boolean) {
     if (HAS_MAP) {
@@ -157,6 +164,11 @@ export default function FindView({
           <Notice>Can&apos;t reach SafeStay right now. Check your signal — this list refreshes by itself.</Notice>
         </View>
       )}
+      {test && (
+        <Pressable testID="test-off" onPress={onTestOff} style={{ marginHorizontal: 16, marginBottom: 6 }}>
+          <Notice>Test mode: demo shelters only.  <Text style={{ color: c.ink2, textDecorationLine: "underline" }}>Turn off</Text></Notice>
+        </Pressable>
+      )}
       {notice && (
         <Pressable onPress={onDismissNotice} style={{ marginHorizontal: 16, marginBottom: 6 }} accessibilityHint="Dismiss">
           <Notice tone="open">{notice}  <Text style={{ color: c.ink2, textDecorationLine: "underline" }}>Close</Text></Notice>
@@ -186,13 +198,16 @@ export default function FindView({
         {refreshing || offline
           ? " "
           : rows.length === 0
-            ? "No shelters listed for this bed type yet."
+            ? !me && !test
+              ? "Share your location to see shelters within 10 miles of you."
+              : "No shelters within 10 miles for this bed type. Call 211 for help finding a bed."
             : `No shelter matches “${q.trim()}”.`}
       </Text>
     ),
     ListFooterComponent: (
-      <View style={{ alignItems: "center", marginTop: 18 }}>
+      <View style={{ flexDirection: "row", justifyContent: "center", marginTop: 18 }}>
         <Button kind="link" title="Shelter staff sign in" onPress={() => router.push("/staff")} />
+        {!test && <Button testID="test-mode" kind="link" title="⋯" onPress={() => router.push("/test-mode")} />}
       </View>
     ),
   };

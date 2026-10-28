@@ -5,7 +5,7 @@ begin;
 
 do $$
 declare
-  a_shelter uuid; b_shelter uuid;
+  a_shelter uuid; b_shelter uuid; c_shelter uuid;
   a_staff uuid := gen_random_uuid(); b_staff uuid := gen_random_uuid();
   tok_a text := 'ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]';
   tok_b text := 'ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]';
@@ -27,10 +27,34 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', b_staff, 'role', 'authenticated')::text, true);
   perform register_push_token(tok_b);
 
-  -- A seeker holds a bed at A.
+  -- Only shelters within 10 miles: A and B are ~7 miles apart, Indianapolis is ~45 away.
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  assert exists (select 1 from nearby_shelters('male', 39.1, -86.5) where id = a_shelter), 'a shelter right here is hidden';
+  assert exists (select 1 from nearby_shelters('male', 39.1, -86.5) where id = b_shelter), 'a shelter 7 miles away is hidden';
+  assert not exists (select 1 from nearby_shelters('male', 39.77, -86.16) where id in (a_shelter, b_shelter)), 'a shelter 45 miles away is shown';
+  begin
+    perform reserve_bed(a_shelter, 'male', 'device-test-far1', 'Far', 39.77, -86.16);
+    raise exception 'reserve_bed held a bed 45 miles away';
+  exception when sqlstate 'P0003' then null;
+  end;
+  begin
+    perform reserve_bed(a_shelter, 'male', 'device-test-none', 'None', null, null);
+    raise exception 'reserve_bed held a bed with no location';
+  exception when sqlstate 'P0003' then null;
+  end;
+
+  -- Demo shelters: never on the real map, but test mode reaches them from anywhere.
+  insert into shelters (name, address, lat, lng, approved) values ('Test C (demo)', '1 C St', 39.1, -86.5, true) returning id into c_shelter;
+  insert into bed_types (shelter_id, kind, total) values (c_shelter, 'male', 5);
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  assert not exists (select 1 from nearby_shelters('male', 39.1, -86.5) where id = c_shelter), 'a demo shelter is on the real map';
+  assert exists (select 1 from nearby_shelters('male', null, null, true) where id = c_shelter), 'test mode hides the demo shelter';
+  assert not exists (select 1 from nearby_shelters('male', null, null, true) where id = a_shelter), 'test mode shows a real shelter';
+  perform reserve_bed(c_shelter, 'male', 'device-test-demo', 'Demo', null, null);
+
+  -- A seeker holds a bed at A.
   select coalesce(max(id), 0) into before_id from net.http_request_queue;
-  perform reserve_bed(a_shelter, 'male', 'device-test-0001', 'Marcus');
+  perform reserve_bed(a_shelter, 'male', 'device-test-0001', 'Marcus', 39.1, -86.5);
   select count(*), string_agg(convert_from(q.body, 'utf8'), '') into n, body
     from net.http_request_queue q where q.id > before_id and q.url = 'https://exp.host/--/api/v2/push/send';
   assert n = 1, format('expected 1 push request for the hold, got %s', n);
@@ -43,7 +67,7 @@ begin
   perform unregister_push_token(tok_a);
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   select coalesce(max(id), 0) into before_id from net.http_request_queue;
-  perform reserve_bed(a_shelter, 'male', 'device-test-0002', 'Dana');
+  perform reserve_bed(a_shelter, 'male', 'device-test-0002', 'Dana', 39.1, -86.5);
   select count(*) into n from net.http_request_queue q where q.id > before_id;
   assert n = 0, format('signed-out staff still got %s push request(s)', n);
 

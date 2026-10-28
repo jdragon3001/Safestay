@@ -70,11 +70,17 @@ available = total − occupied − (holds that are still 'held' and not yet expi
 So a hold that nobody follows up on stops counting the moment it expires. There
 is no cron, no sweeper, and nothing to go wrong overnight.
 
-Everything the public can do goes through three `SECURITY DEFINER` functions
-(`reserve_bed`, `cancel_reservation`, `get_reservation`) and one read-only view
-(`public_shelters`). Anon has no access to any base table — RLS denies it, and
-`scripts/` aside, the invariants (one hold per device, never below zero beds)
-live in `reserve_bed` under a row lock, not in the client.
+Everything the public can do goes through `SECURITY DEFINER` functions
+(`nearby_shelters`, `reserve_bed`, `cancel_reservation`, `get_reservation`,
+`report_outcome`). Anon has no access to any base table — RLS denies it, and
+`scripts/` aside, the invariants (one hold per device, never below zero beds,
+only within 10 miles of the phone) live in `reserve_bed` under a row lock, not
+in the client.
+
+Seekers only see shelters within 10 miles, and never the demo shelters (names
+ending "(demo)"). To try the demo from anywhere, tap the **⋯** next to "Shelter
+staff sign in" and type `test`. Test mode shows only demo shelters. The password
+just prevents accidental taps; the server lets test mode reach nothing real.
 
 ## Demo scope
 

@@ -21,9 +21,9 @@ import {
   saveHoldId,
   saveKind,
   saveName,
-  setWantsLocation,
+  isTestMode,
+  setTestMode,
   telHref,
-  wantsLocation,
   walkMinutes,
   type BedKind,
   type Coords,
@@ -51,6 +51,7 @@ export default function Seeker() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [test, setTest] = useState(false);
   const device = useRef<string>("");
 
   // ---- boot: everything the seeker "is" lives in their own browser ----
@@ -71,6 +72,7 @@ export default function Seeker() {
       if (id && !recent) clearHoldId();
       if (cancelled) return;
       setKind(savedKind);
+      setTest(isTestMode());
       if (recent) setHold(r);
       setReady(true);
     })();
@@ -79,15 +81,9 @@ export default function Seeker() {
     };
   }, []);
 
-  // Onboarding runs once; this runs every visit. Without it a returning seeker
-  // never gets asked for location again and silently loses all distances.
-  const findMe = useCallback(async () => {
-    const coords = await locate();
-    if (coords) setMe(coords);
-  }, []);
-
+  // Shelters only show within 10 miles, so every visit asks where they are.
   useEffect(() => {
-    if (!ready || !kind || me || !wantsLocation()) return;
+    if (!ready || !kind || me) return;
     let cancelled = false;
     (async () => {
       const coords = await locate();
@@ -99,11 +95,17 @@ export default function Seeker() {
   }, [ready, kind, me]);
 
   const loadShelters = useCallback(async (k: BedKind) => {
-    const { data } = await supabase.from("public_shelters").select("*").eq("kind", k);
+    if (!me && !test) return setShelters([]);
+    const { data } = await supabase.rpc("nearby_shelters", {
+      p_kind: k,
+      p_lat: me?.lat ?? null,
+      p_lng: me?.lng ?? null,
+      p_test: test,
+    });
     // Until the database has the "accepting" column, a shelter with no answer is
     // open, not closed. Without this every shelter read as "not taking people".
     setShelters(((data as Shelter[]) ?? []).map((row) => ({ ...row, accepting: row.accepting ?? true })));
-  }, []);
+  }, [me, test]);
 
   // ---- fresh counts: someone else taking the last bed must show up here ----
   // Not Realtime: RLS gives anon no SELECT on reservations or bed_types, so
@@ -146,6 +148,8 @@ export default function Seeker() {
       p_kind: s.kind,
       p_device: device.current,
       p_name: name.trim(),
+      p_lat: me?.lat ?? null,
+      p_lng: me?.lng ?? null,
     });
     setBusy(false);
     if (err) {
@@ -209,6 +213,7 @@ export default function Seeker() {
         onDone={(k) => {
           saveKind(k);
           setKind(k);
+          setTest(isTestMode());
         }}
       />
     );
@@ -237,6 +242,17 @@ export default function Seeker() {
         <span />
       </header>
 
+      {test && (
+        <button
+          onClick={() => {
+            setTestMode(false);
+            setTest(false);
+          }}
+          className="w-full text-left bg-few-soft px-4 py-3 text-[14.5px] font-medium z-10"
+        >
+          Test mode: demo shelters only. <span className="underline text-ink-2">Turn off</span>
+        </button>
+      )}
       {notice && (
         <button
           onClick={() => setNotice(null)}
@@ -273,14 +289,16 @@ export default function Seeker() {
           <ListSheet
             rows={sorted}
             located={me != null}
+            test={test}
             locating={locating}
             onPick={(id) => setSelectedId(id)}
             onRecenter={() => setRecenter((n) => n + 1)}
             onLocate={async () => {
-              setWantsLocation(true);
               setLocating(true);
-              await findMe();
+              const coords = await locate();
               setLocating(false);
+              if (coords) setMe(coords);
+              else setNotice("Couldn’t get your location. Allow location for this site in your browser settings, then try again.");
             }}
           />
         )}
@@ -306,6 +324,7 @@ type Row = { s: Shelter; mi: number | null };
 function ListSheet({
   rows,
   located,
+  test,
   locating,
   onPick,
   onLocate,
@@ -313,6 +332,7 @@ function ListSheet({
 }: {
   rows: Row[];
   located: boolean;
+  test: boolean;
   locating: boolean;
   onPick: (id: string) => void;
   onLocate: () => void;
@@ -367,7 +387,9 @@ function ListSheet({
       <div className="overflow-y-auto px-3 pb-5">
         {rows.length === 0 ? (
           <p className="text-center text-[15px] text-ink-2 py-10 px-6">
-            No shelters listed for this bed type yet.
+            {!located && !test
+              ? "Share your location to see shelters within 10 miles of you."
+              : "No shelters within 10 miles for this bed type. Call 211 for help finding a bed."}
           </p>
         ) : shown.length === 0 ? (
           <p className="text-center text-[15px] text-ink-2 py-10 px-6">
