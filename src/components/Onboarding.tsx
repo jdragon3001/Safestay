@@ -62,23 +62,32 @@ export default function Onboarding({ onDone }: { onDone: (kind: BedKind) => void
         <button className="btn-primary w-full" disabled={!kind} onClick={() => kind && onDone(kind)}>
           Show shelters near me
         </button>
-        <p className="flex items-center justify-center gap-3 mt-7 pt-5 border-t border-line">
-          <Link href="/admin/login" className="text-[12.5px] text-ink-3 hover:text-ink-2">
-            Shelter staff sign in
-          </Link>
-          <button
-            aria-label="Test mode"
-            className="text-[12.5px] text-ink-3 px-1"
-            onClick={() => {
-              if (isTestMode()) return;
-              if (window.prompt("Test mode password") === TEST_PASSWORD) setTestMode(true);
-            }}
-          >
-            ⋯
-          </button>
-        </p>
+        <StaffFooter />
       </div>
     </main>
+  );
+}
+
+/** Staff sign-in, plus the owner's quiet way into test mode. */
+export function StaffFooter({ onTestOn }: { onTestOn?: () => void }) {
+  return (
+    <p className="flex items-center justify-center gap-3 mt-7 pt-5 border-t border-line">
+      <Link href="/admin/login" className="text-[12.5px] text-ink-3 hover:text-ink-2">
+        Shelter staff sign in
+      </Link>
+      <button
+        aria-label="Test mode"
+        className="text-[12.5px] text-ink-3 px-1"
+        onClick={() => {
+          if (isTestMode()) return;
+          if (window.prompt("Test mode password") !== TEST_PASSWORD) return;
+          setTestMode(true);
+          onTestOn?.();
+        }}
+      >
+        ⋯
+      </button>
+    </p>
   );
 }
 
