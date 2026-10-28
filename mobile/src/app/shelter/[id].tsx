@@ -29,16 +29,18 @@ export default function ShelterSheet() {
   const { id, kind, mi } = useLocalSearchParams<{ id: string; kind: string; mi?: string }>();
   const miles = mi ? Number(mi) : null;
   const [s, setS] = useState<Shelter | null>(null);
-  const [missing, setMissing] = useState(false);
+  // "Gone" and "couldn't ask" are different answers; only the server can say gone.
+  const [failed, setFailed] = useState<"missing" | "offline" | null>(null);
   // Asked here, where the name has an obvious purpose; remembered for next time.
   const [name, setName] = useState(() => readName());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
-    const { data } = await supabase.from("public_shelters").select("*").eq("id", id).eq("kind", kind).maybeSingle();
+    setFailed(null);
+    const { data, error: err } = await supabase.from("public_shelters").select("*").eq("id", id).eq("kind", kind).maybeSingle();
     if (data) setS({ ...(data as Shelter), accepting: (data as Shelter).accepting ?? true });
-    else setMissing(true);
+    else setFailed(err ? "offline" : "missing");
   }
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch; state is set after the await
@@ -81,7 +83,16 @@ export default function ShelterSheet() {
   if (!s)
     return (
       <View style={[st.wrap, { alignItems: "center", paddingVertical: 48 }]}>
-        {missing ? <Text style={st.sub}>This shelter is no longer listed.</Text> : <ActivityIndicator color={c.ink3} />}
+        {failed === "missing" ? (
+          <Text style={st.sub}>This shelter is no longer listed.</Text>
+        ) : failed === "offline" ? (
+          <>
+            <Text style={[st.sub, { textAlign: "center" }]}>Can&apos;t reach SafeStay right now. Check your signal.</Text>
+            <Button kind="link" title="Try again" onPress={load} style={{ marginTop: 8 }} />
+          </>
+        ) : (
+          <ActivityIndicator color={c.ink3} />
+        )}
       </View>
     );
 

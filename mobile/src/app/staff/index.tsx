@@ -23,6 +23,8 @@ export default function StaffDashboard() {
   const [holds, setHolds] = useState<Res[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [, setTick] = useState(0);
+  // Bumped by pulling down on the error screen, to run the whole sign-in lookup again.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 1000);
@@ -90,7 +92,7 @@ export default function StaffDashboard() {
       appSub?.remove();
       if (poll) clearInterval(poll);
     };
-  }, [load]);
+  }, [load, attempt]);
 
   const rows = useMemo(
     () =>
@@ -136,9 +138,23 @@ export default function StaffDashboard() {
 
   if (state !== "ready" || !shelter)
     return (
-      <ScrollView contentContainerStyle={s.page}>
+      <ScrollView
+        contentContainerStyle={s.page}
+        refreshControl={
+          state === "error" ? (
+            <RefreshControl
+              refreshing={false}
+              tintColor={c.ink3}
+              onRefresh={() => {
+                setState("loading");
+                setAttempt((n) => n + 1);
+              }}
+            />
+          ) : undefined
+        }
+      >
         {state === "loading" && <Text style={s.muted}>Loading your shelter…</Text>}
-        {state === "error" && <Notice>Could not load your shelter: {loadError}. Pull down or reopen to try again.</Notice>}
+        {state === "error" && <Notice>Could not load your shelter: {loadError}. Pull down to try again.</Notice>}
         {(state === "no-shelter" || state === "platform") && (
           <>
             <Text style={s.h2}>{state === "platform" ? "Approvals are on the website" : "Finish setting up on the website"}</Text>
@@ -288,9 +304,11 @@ function Arrival({ res }: { res: Res }) {
   const { label, secs } = countdown(res.expires_at, serverNow());
   async function act(fn: "mark_arrived" | "mark_no_show") {
     setBusy(fn === "mark_arrived" ? "arrived" : "noshow");
-    if (fn === "mark_arrived") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await supabase.rpc(fn, { p_id: res.id });
+    const { error } = await supabase.rpc(fn, { p_id: res.id });
     setBusy(null);
+    // Silence here reads as "done": staff would turn away a person the system still holds a bed for.
+    if (error) return Alert.alert("Not saved", `${res.guest_name} is still on the list. Check your signal and try again.`);
+    if (fn === "mark_arrived") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }
   return (
     <View style={[s.card, { flexDirection: "row", alignItems: "center", gap: 12 }]} testID={`arrival-${res.guest_name}`}>
