@@ -13,6 +13,7 @@ import {
   type BedKind,
   type Coords,
   type Shelter,
+  helpLine,
 } from "@safestay/core";
 import ShelterMap from "./ShelterMap";
 import { BrandMark, Button, Notice, Text } from "./ui";
@@ -200,7 +201,7 @@ export default function FindView({
           : rows.length === 0
             ? !me && !test
               ? "Share your location to see shelters within 10 miles of you."
-              : "No shelters within 10 miles for this bed type. Call 211 for help finding a bed."
+              : `No shelters within 10 miles for this bed type. ${helpLine(me)}`
             : `No shelter matches “${q.trim()}”.`}
       </Text>
     ),

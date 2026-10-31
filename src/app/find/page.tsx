@@ -24,6 +24,7 @@ import {
   isTestMode,
   setTestMode,
   telHref,
+  helpLine,
   walkMinutes,
   type BedKind,
   type Coords,
@@ -289,6 +290,7 @@ export default function Seeker() {
           <ListSheet
             rows={sorted}
             located={me != null}
+            help={helpLine(me)}
             test={test}
             onTestOn={() => setTest(true)}
             locating={locating}
@@ -325,6 +327,7 @@ type Row = { s: Shelter; mi: number | null };
 function ListSheet({
   rows,
   located,
+  help,
   test,
   onTestOn,
   locating,
@@ -334,6 +337,7 @@ function ListSheet({
 }: {
   rows: Row[];
   located: boolean;
+  help: string;
   test: boolean;
   onTestOn: () => void;
   locating: boolean;
@@ -392,7 +396,7 @@ function ListSheet({
           <p className="text-center text-[15px] text-ink-2 py-10 px-6">
             {!located && !test
               ? "Share your location to see shelters within 10 miles of you."
-              : "No shelters within 10 miles for this bed type. Call 211 for help finding a bed."}
+              : `No shelters within 10 miles for this bed type. ${help}`}
           </p>
         ) : shown.length === 0 ? (
           <p className="text-center text-[15px] text-ink-2 py-10 px-6">
