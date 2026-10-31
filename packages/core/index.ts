@@ -1,3 +1,5 @@
+import { CHICAGO, COOK_COUNTY } from "./boundaries";
+
 export type BedKind = "male" | "female" | "family";
 
 export type Shelter = {
@@ -85,6 +87,28 @@ export function directionsHref(lat: number, lng: number): string {
 
 export function telHref(phone: string | null): string {
   return `tel:${String(phone ?? "").replace(/[^\d+]/g, "")}`;
+}
+
+function inside(rings: [number, number][][], { lat, lng }: Coords): boolean {
+  let hit = false;
+  for (const r of rings)
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+      if (r[i][1] > lat !== r[j][1] > lat &&
+          lng < ((r[j][0] - r[i][0]) * (lat - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0])
+        hit = !hit;
+  return hit;
+}
+
+// Checked on the phone, never sent anywhere — the privacy page promises location stays local.
+// Sources (Oct 2026): Chicago shelter placement runs through 311 (DFSS Mobile Crisis Response &
+// Shelter Referral, 24/7); suburban Cook's homeless front door is Entry Point (Alliance to End
+// Homelessness in Suburban Cook County). 211 is the right default elsewhere in the US.
+// ponytail: add a region here when we launch somewhere whose shelter line isn't 211.
+export function helpLine(me: Coords | null): string {
+  if (me && inside(CHICAGO, me)) return "Call 311 and ask for emergency shelter.";
+  if (me && inside(COOK_COUNTY, me))
+    return "Call Entry Point at 877-426-6515 (weekdays 8:30–4:30), or 211 any time.";
+  return "Call 211 for help finding a bed.";
 }
 
 const DEVICE_KEY = "safestay.device";
