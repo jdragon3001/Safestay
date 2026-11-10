@@ -51,7 +51,7 @@ const SHELTERS = [
     name: "Riverside Center for Men (demo)",
     address: "101 Demo St, Bloomington, IN",
     lat: 39.1682098, lng: -86.5563362, phone: "555-0101", checkin_time: "4:30 PM",
-    notes: "Dinner served at 6 PM. Showers and laundry on site.",
+    notes: "Dinner served at 6 PM. Showers and laundry on site.", short_name: "Riverside",
     beds: [["male", 40, 28]],
   },
   {
@@ -59,7 +59,7 @@ const SHELTERS = [
     name: "Family Haven (demo)",
     address: "202 Demo St, Bloomington, IN",
     lat: 39.1593384, lng: -86.5402826, phone: "555-0102", checkin_time: "5:00 PM",
-    notes: "Private rooms for households with children.",
+    notes: "Private rooms for households with children.", short_name: "Family Haven",
     beds: [["family", 12, 11]],
   },
   {
@@ -67,7 +67,7 @@ const SHELTERS = [
     name: "Maple Street Shelter (demo)",
     address: "303 Demo St, Bloomington, IN",
     lat: 39.1689148, lng: -86.5404898, phone: "555-0103", checkin_time: "6:00 PM",
-    notes: "Adults. Evening meal included.",
+    notes: "Adults. Evening meal included.", short_name: "Maple Street",
     beds: [["male", 20, 20], ["female", 14, 6]],
   },
   {
@@ -75,7 +75,7 @@ const SHELTERS = [
     name: "Anchor House (demo)",
     address: "404 Demo St, Bloomington, IN",
     lat: 39.1611929, lng: -86.5354666, phone: "555-0104", checkin_time: "7:00 PM",
-    notes: "Overnight beds plus day services, meals and showers.",
+    notes: "Overnight beds plus day services, meals and showers.", short_name: "Anchor House",
     beds: [["male", 24, 10], ["female", 16, 4], ["family", 6, 2]],
   },
   {
@@ -83,7 +83,7 @@ const SHELTERS = [
     name: "Winter Overflow Shelter (demo)",
     address: "505 Demo St, Bloomington, IN",
     lat: 39.1569, lng: -86.5352, phone: "211", checkin_time: "8:00 PM",
-    notes: "Seasonal overflow. Call 211 to confirm tonight's site.",
+    notes: "Seasonal overflow. Call 211 to confirm tonight's site.", short_name: "Winter Shelter",
     beds: [["male", 30, 12], ["female", 20, 9]],
   },
 ];

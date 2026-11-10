@@ -4,6 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { setWantsLocation, type BedKind } from "@/lib/safestay";
 
+// The number people can text instead; unset until an SMS line is connected.
+const SMS_NUMBER = process.env.NEXT_PUBLIC_SMS_NUMBER;
+
 const CHOICES: { kind: BedKind; label: string; sub: string }[] = [
   { kind: "male", label: "A man", sub: "Men's beds" },
   { kind: "female", label: "A woman", sub: "Women's beds" },
@@ -76,8 +79,20 @@ export default function Onboarding({ onDone }: { onDone: (kind: BedKind) => void
         >
           Skip location — show all shelters
         </button>
-        <p className="text-center mt-7 pt-5 border-t border-line">
-          <Link href="/admin/login" className="text-[12.5px] text-ink-3 hover:text-ink-2">
+        <p className="text-center mt-7 pt-5 border-t border-line text-[12.5px] text-ink-3">
+          {SMS_NUMBER && (
+            <span className="block mb-2.5">
+              No data? Text <b className="font-semibold text-ink-2">BEDS</b> to{" "}
+              <a href={`sms:${SMS_NUMBER.replace(/[^\d+]/g, "")}`} className="underline text-ink-2">
+                {SMS_NUMBER}
+              </a>
+            </span>
+          )}
+          <a href="/lite" className="hover:text-ink-2">
+            Simple version
+          </a>
+          <span aria-hidden> · </span>
+          <Link href="/admin/login" className="hover:text-ink-2">
             Shelter staff sign in
           </Link>
         </p>

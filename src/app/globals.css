@@ -161,3 +161,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Hidden for the first moments of loading, then shown. Browsers that do not
+   understand this simply show the link straight away, which is the safe way
+   to fail: it is the escape hatch to the basic-phone site. */
+@keyframes appear {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+.appear-late { animation: appear 0s linear 2.5s both; }

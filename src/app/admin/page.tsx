@@ -13,6 +13,7 @@ type Res = {
   guest_name: string;
   expires_at: string;
   created_at: string;
+  via: "web" | "lite" | "sms";
 };
 
 const ORDER: BedKind[] = ["male", "female", "family"];
@@ -34,7 +35,7 @@ export default function Admin() {
       supabase.from("bed_types").select("kind,total,occupied").eq("shelter_id", shelterId),
       supabase
         .from("reservations")
-        .select("id,kind,guest_name,expires_at,created_at")
+        .select("id,kind,guest_name,expires_at,created_at,via")
         .eq("shelter_id", shelterId)
         .eq("status", "held")
         .gt("expires_at", new Date().toISOString())
@@ -74,7 +75,7 @@ export default function Admin() {
             // A person is walking here right now — that deserves an interruption.
             if (payload.eventType === "INSERT" && Notification?.permission === "granted") {
               new Notification("Bed reserved", {
-                body: `${row.guest_name} · ${KIND_LABEL[row.kind]} · arriving within 30 min`,
+                body: `${row.guest_name} · ${KIND_LABEL[row.kind]}${row.via === "sms" ? " · by text" : ""} · arriving within 30 min`,
               });
             }
             load(s.id);
@@ -274,7 +275,12 @@ function Arrival({ res, tick }: { res: Res; tick: number }) {
         <span className="block font-display text-[19px] font-semibold text-lamp leading-tight truncate">
           {res.guest_name}
         </span>
-        <span className="block text-[13px] mt-0.5">{KIND_LABEL[res.kind]}</span>
+        <span className="block text-[13px] mt-0.5">
+          {KIND_LABEL[res.kind]}
+          {/* Someone who texted has no ticket screen to show — only their name. */}
+          {res.via === "sms" && <span className="text-ink-3"> · booked by text</span>}
+          {res.via === "lite" && <span className="text-ink-3"> · basic phone</span>}
+        </span>
         <span className={`block text-[12.5px] num mt-0.5 ${tight ? "text-few" : "text-ink-3"}`}>
           {label} left to arrive
         </span>

@@ -1,22 +1,23 @@
 -- Demo data: real Bloomington, IN shelters and addresses.
 -- Bed counts are sample values chosen to show every availability state.
 
-insert into shelters (id, name, address, lat, lng, phone, checkin_time, notes) values
+-- short_name is what goes in a text message: plain ASCII, 18 characters at most.
+insert into shelters (id, name, address, lat, lng, phone, checkin_time, notes, short_name) values
   ('11111111-1111-1111-1111-111111111111', 'Riverside Center for Men (demo)',
    '101 Demo St, Bloomington, IN', 39.1682098, -86.5563362, '555-0101', '4:30 PM',
-   'Dinner served at 6 PM. Showers and laundry on site.'),
+   'Dinner served at 6 PM. Showers and laundry on site.', 'Riverside'),
   ('22222222-2222-2222-2222-222222222222', 'Family Haven (demo)',
    '202 Demo St, Bloomington, IN', 39.1593384, -86.5402826, '555-0102', '5:00 PM',
-   'Private rooms for households with children.'),
+   'Private rooms for households with children.', 'Family Haven'),
   ('33333333-3333-3333-3333-333333333333', 'Maple Street Shelter (demo)',
    '303 Demo St, Bloomington, IN', 39.1689148, -86.5404898, '555-0103', '6:00 PM',
-   'Adults. Evening meal included.'),
+   'Adults. Evening meal included.', 'Maple Street'),
   ('44444444-4444-4444-4444-444444444444', 'Anchor House (demo)',
    '404 Demo St, Bloomington, IN', 39.1611929, -86.5354666, '555-0104', '7:00 PM',
-   'Overnight beds plus day services, meals and showers.'),
+   'Overnight beds plus day services, meals and showers.', 'Anchor House'),
   ('55555555-5555-5555-5555-555555555555', 'Winter Overflow Shelter (demo)',
    '505 Demo St, Bloomington, IN', 39.1569, -86.5352, '211', '8:00 PM',
-   'Seasonal overflow. Call 211 to confirm tonight''s site.');
+   'Seasonal overflow. Call 211 to confirm tonight''s site.', 'Winter Shelter');
 
 insert into bed_types (shelter_id, kind, total, occupied) values
   -- Riverside: men only, plenty free.

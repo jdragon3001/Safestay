@@ -265,9 +265,19 @@ export default function Seeker() {
 function Splash() {
   return (
     <div className="min-h-dvh grid place-items-center">
-      <div className="flex items-center gap-2.5 opacity-60">
-        <LampMark />
-        <span className="font-display text-[17px] font-semibold">SafeStay</span>
+      <div className="text-center">
+        <div className="flex items-center justify-center gap-2.5 opacity-60">
+          <LampMark />
+          <span className="font-display text-[17px] font-semibold">SafeStay</span>
+        </div>
+        {/* This splash is in the server-rendered HTML. On a browser too old to
+            run the app it is all that ever appears, so the way out lives here.
+            A plain <a>: /lite is raw HTML, not a page the router can load. */}
+        <p className="appear-late mt-6 text-[14px]">
+          <a href="/lite" className="underline text-ink-2">
+            Not loading? Use the simple version
+          </a>
+        </p>
       </div>
     </div>
   );
