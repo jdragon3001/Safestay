@@ -287,3 +287,12 @@
     animation: none !important;
   }
 }
+
+/* Hidden while the page normally loads, then shown. A browser that does not
+   understand this shows the link straight away: the safe way to fail, since it
+   is the way out to the basic-phone site. */
+@keyframes appear {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+.appear-late { animation: appear 0s linear 2.5s both; }

@@ -117,6 +117,12 @@ export default function Landing() {
               I run a shelter
             </Link>
           </div>
+          <p className="mt-4 text-[14px] text-ink-2">
+            Basic phone or slow connection?{" "}
+            <a href="/lite" className="font-semibold text-brand underline underline-offset-2">
+              Use the simple version
+            </a>
+          </p>
         </div>
 
         {/* A ten-second loop of the product doing its one job: route to the closest
