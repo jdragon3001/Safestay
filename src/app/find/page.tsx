@@ -73,6 +73,8 @@ export default function Seeker() {
       if (id && !recent) clearHoldId();
       if (cancelled) return;
       setKind(savedKind);
+      // Re-sets the cookie /lite reads, for test mode switched on before it existed.
+      if (isTestMode()) setTestMode(true);
       setTest(isTestMode());
       if (recent) setHold(r);
       setReady(true);
@@ -313,9 +315,18 @@ export default function Seeker() {
 function Splash() {
   return (
     <div className="min-h-dvh grid place-items-center">
-      <div className="flex items-center gap-2.5 opacity-60">
-        <BrandMark />
-        <span className="font-display text-[17px] font-semibold">SafeStay</span>
+      <div className="text-center">
+        <div className="flex items-center justify-center gap-2.5 opacity-60">
+          <BrandMark />
+          <span className="font-display text-[17px] font-semibold">SafeStay</span>
+        </div>
+        {/* In the server HTML, so a browser too old to run this page still gets
+            a way out. A plain <a>: /lite is raw HTML, not a page the router loads. */}
+        <p className="appear-late mt-6 text-[14px]">
+          <a href="/lite" className="underline text-ink-2">
+            Not loading? Use the simple version
+          </a>
+        </p>
       </div>
     </div>
   );

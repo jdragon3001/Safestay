@@ -23,7 +23,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={archivo.variable}>
-      <body>{children}</body>
+      <body>
+        <noscript>
+          <p style={{ padding: 12 }}>
+            <a href="/lite">SafeStay simple version — works on any phone</a>
+          </p>
+        </noscript>
+        {children}
+      </body>
     </html>
   );
 }
