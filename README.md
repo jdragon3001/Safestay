@@ -9,6 +9,13 @@ with a 30-minute hold so walking there is not a gamble.
 - **Shelter admin** (`/admin`) — sets capacity, marks beds filled, and sees
   incoming holds arrive live with a countdown and Arrived / No-show.
 
+**Status:** working demo / prototype. The website, shelter admin and phone app run
+against the made-up demo shelters below (Bloomington, IN). It has not been
+through a store release, and the shelters in it are fake. The `/lite` page is a
+no-JavaScript version for basic phones. A text-message (SMS) channel exists only
+on the `sms-and-basic-phones` branch and was written without being built or run.
+Not production software: do not rely on it to place real people.
+
 Full product decisions and data model: [`docs/PRD.md`](docs/PRD.md).
 
 ## Run it
@@ -88,8 +95,8 @@ Location needs a **secure context**: it works on `127.0.0.1`/`localhost` and on
 HTTPS, but the browser silently blocks it if you open the app over a plain-http
 LAN address like `http://172.20.10.7:3210`.
 
-Made-up demo shelters pinned around Bloomington; bed counts are sample data. No SMS,
-no HMIS integration, no multi-night stays, no waitlists. Admin notification is
+Made-up demo shelters pinned around Bloomington; bed counts are sample data. No SMS
+on this branch, no HMIS integration, no multi-night stays, no waitlists. Admin notification is
 in-app realtime plus a browser notification.
 
 ## Phone app (iOS + Android)
@@ -131,3 +138,7 @@ psql <local db> -f .maestro/setup-disposable-staff.sql && maestro test .maestro/
 7. Store listings: privacy policy is `<website>/privacy`; give App Review a demo staff login.
 
 Then `eas build --profile production --platform all --auto-submit`.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).
